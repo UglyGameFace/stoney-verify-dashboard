@@ -15,7 +15,9 @@ export const revalidate = 0;
 
 const MANAGE_GUILD = BigInt(1 << 5);
 const ADMINISTRATOR = BigInt(1 << 3);
-const DEFAULT_BOT_INVITE_PERMISSIONS = "8";
+// Least-privilege Dank Shield public install.
+// Intentionally excludes Discord Administrator permission.
+const DEFAULT_BOT_INVITE_PERMISSIONS = "1391854742678";
 const MAX_DIRECT_BOT_GUILD_CHECKS = 25;
 const ACCESS_COOKIE = "discord_access_token";
 const REFRESH_COOKIE = "discord_refresh_token";
@@ -108,13 +110,34 @@ function hasManageGuildPermission(guild: DiscordUserGuild): boolean {
   }
 }
 
+function botInvitePermissions(): string {
+  const fallback = BigInt(DEFAULT_BOT_INVITE_PERMISSIONS);
+
+  try {
+    const configured = BigInt(
+      normalizeString(process.env.DISCORD_BOT_INVITE_PERMISSIONS) ||
+        DEFAULT_BOT_INVITE_PERMISSIONS
+    );
+
+    // Never request Administrator, even if an old deployment environment
+    // still has DISCORD_BOT_INVITE_PERMISSIONS=8 or includes that bit.
+    const withoutAdministrator = configured & ~ADMINISTRATOR;
+
+    return withoutAdministrator > BigInt(0)
+      ? withoutAdministrator.toString()
+      : fallback.toString();
+  } catch {
+    return fallback.toString();
+  }
+}
+
 function buildBotInviteUrl(guildId: string): string | null {
   const clientId = normalizeString(env.discordClientId || process.env.NEXT_PUBLIC_DISCORD_CLIENT_ID);
   if (!clientId) return null;
 
   const params = new URLSearchParams({
     client_id: clientId,
-    permissions: normalizeString(process.env.DISCORD_BOT_INVITE_PERMISSIONS) || DEFAULT_BOT_INVITE_PERMISSIONS,
+    permissions: botInvitePermissions(),
     scope: "bot applications.commands",
   });
 
