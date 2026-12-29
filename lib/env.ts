@@ -81,7 +81,7 @@ export type AppEnv = {
 const isProduction = process.env.NODE_ENV === "production";
 
 export const env: AppEnv = {
-  appName: process.env.NEXT_PUBLIC_APP_NAME || "Stoney Verify Dashboard V3.8",
+  appName: process.env.NEXT_PUBLIC_APP_NAME || "Dank Shield Dashboard",
 
   supabaseUrl:
     process.env.NEXT_PUBLIC_SUPABASE_URL ||

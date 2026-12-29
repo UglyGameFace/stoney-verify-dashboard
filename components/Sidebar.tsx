@@ -64,10 +64,19 @@ function scopedLinks(selectedGuildId: string): LinkGroup[] {
       ],
     },
     {
+      title: "Server",
+      links: [
+        { href: base ? `${base}/protection` : "/servers", label: "Protection", helper: "Anti-nuke + SpamGuard", icon: "🛡️", match: "startsWith", requiresServer: true },
+        { href: base ? `${base}/stats` : "/servers", label: "Server Stats", helper: "Live counters", icon: "📊", match: "startsWith", requiresServer: true },
+        { href: base ? `${base}/verification` : "/servers", label: "Verification", helper: "Members + ID checks", icon: "✅", match: "startsWith", requiresServer: true },
+        { href: base ? `${base}/pro` : "/servers", label: "Pro Membership", helper: "Coverage for this server", icon: "⭐", match: "startsWith", requiresServer: true },
+        { href: base ? `${base}/features` : "/servers", label: "Features", helper: "What's on, what's off", icon: "🧰", match: "startsWith", requiresServer: true },
+      ],
+    },
+    {
       title: "Setup Flow",
       links: [
         { href: "/servers", label: "Servers", helper: "Select or invite bot", icon: "🛰️", match: "startsWith" },
-        { href: base ? `${base}/channel-builder` : "/servers", label: "Channel Builder", helper: "Emoji + channel styles", icon: "🎨", match: "startsWith", requiresServer: true },
         { href: base ? `${base}/categories` : "/servers", label: "Categories", helper: "Ticket routing", icon: "🧩", match: "startsWith", requiresServer: true },
         { href: base ? `${base}/forms` : "/servers", label: "Forms", helper: "Questions + intake", icon: "📝", match: "startsWith", requiresServer: true },
       ],
@@ -88,7 +97,7 @@ function isLinkActive(pathname: string, link: SidebarLink): boolean {
 }
 
 function isSetupPath(pathname: string): boolean {
-  return pathname === "/servers" || pathname.startsWith("/ticket-categories") || pathname.startsWith("/ticket-forms") || pathname.includes("/channel-builder") || pathname.includes("/categories") || pathname.includes("/forms");
+  return pathname === "/servers" || pathname.startsWith("/ticket-categories") || pathname.startsWith("/ticket-forms") || pathname.includes("/categories") || pathname.includes("/forms");
 }
 
 export default function Sidebar() {
@@ -145,9 +154,8 @@ export default function Sidebar() {
 
   const setupStep = useMemo(() => {
     if (pathname === "/servers") return "Step 1: Server";
-    if (pathname.includes("/channel-builder")) return "Step 2: Channel Builder";
-    if (pathname.startsWith("/ticket-categories") || pathname.includes("/categories")) return "Step 3: Categories";
-    if (pathname.startsWith("/ticket-forms") || pathname.includes("/forms")) return "Step 4: Forms";
+    if (pathname.startsWith("/ticket-categories") || pathname.includes("/categories")) return "Step 2: Categories";
+    if (pathname.startsWith("/ticket-forms") || pathname.includes("/forms")) return "Step 3: Forms";
     return hasSelectedServer ? "Ready" : "Server required";
   }, [pathname, hasSelectedServer]);
 
@@ -206,7 +214,7 @@ export default function Sidebar() {
           <div className="sidebar-flow-card">
             <div className="sidebar-flow-title">Setup Progress</div>
             <div className="sidebar-flow-current">{setupStep}</div>
-            <div className="sidebar-flow-copy">Servers unlock dashboard data. Channel Builder, categories, and forms unlock after a server is selected.</div>
+            <div className="sidebar-flow-copy">Servers unlock dashboard data. Categories and forms unlock after a server is selected.</div>
           </div>
         ) : null}
 
@@ -306,7 +314,7 @@ export default function Sidebar() {
           display: flex;
           align-items: center;
           gap: 10px;
-          min-height: 46px;
+          min-height: 48px;
           border-radius: 16px;
           padding: 9px 10px;
           border: 1px solid rgba(255,255,255,0.10);

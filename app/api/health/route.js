@@ -24,7 +24,7 @@ export async function GET() {
     {
       ok: true,
       service: "dank-shield-dashboard",
-      version: "3.8",
+      version: "4.1",
       timestamp: new Date().toISOString(),
       mode: "multi-server",
       readiness: {
