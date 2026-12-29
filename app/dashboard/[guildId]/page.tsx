@@ -6,6 +6,7 @@ import DashboardClient from "@/components/DashboardClient";
 import UserDashboardClient from "@/components/UserDashboardClient";
 import AuthStatePage from "@/components/dashboard/AuthStatePage";
 import SetupLaunchChecklist from "@/components/dashboard/SetupLaunchChecklist";
+import ServerOverviewCard from "@/components/dashboard/ServerOverviewCard";
 import { getDashboardAuthSession, type DashboardAuthSession } from "@/lib/dashboard-auth";
 import { env } from "@/lib/env";
 
@@ -226,6 +227,7 @@ export default async function GuildDashboardPage({ params }: PageProps) {
     const staffData = await fetchDashboardJson("/api/staff/dashboard", buildFallbackStaffData(session, routeGuildId));
     return (
       <StaffShell>
+        <ServerOverviewCard guildId={routeGuildId} />
         <StaffQuickToolsCard guildId={routeGuildId} />
         <SetupLaunchChecklist data={staffData} selectedGuildId={routeGuildId} />
         <DashboardClient
