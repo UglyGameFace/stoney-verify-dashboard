@@ -87,7 +87,7 @@ export const NAV_DESTINATIONS: NavDestination[] = [
     label: "Tickets",
     group: "Community",
     icon: TicketIcon,
-    href: (base) => `${base}/tickets#tickets`,
+    href: (base) => `${base}/tickets`,
     tab: "tickets",
     tabLabel: "Tickets",
     pill: "tickets",
@@ -140,9 +140,10 @@ export function routeGuildId(pathname: string): string {
   }
 }
 
-/** Which destination is active for a pathname (+ hash for the members tab
- *  of the transitional tickets workspace, which nothing links to any
- *  more since Slice 7 gave Members its own page). */
+/** Which destination is active for a pathname. (The hash argument is kept
+ *  for call-site compatibility; no destination is hash-routed any more —
+ *  Slice 7 gave Members its own page and Slice 8 made Tickets a real
+ *  workspace route.) */
 export function activeDestinationKey(pathname: string, hash: string, base: string): string {
   const path = String(pathname || "");
   if (!base) return "";
@@ -151,7 +152,7 @@ export function activeDestinationKey(pathname: string, hash: string, base: strin
   if (path.startsWith(`${base}/protection`)) return "protection";
   if (path.startsWith(`${base}/verification`)) return "verification";
   if (path.startsWith(`${base}/members`)) return "members";
-  if (path === `${base}/tickets`) return hash === "#members" ? "members" : "tickets";
+  if (path === `${base}/tickets` || path.startsWith(`${base}/tickets/`)) return "tickets";
   if (path.startsWith("/tickets/")) return "tickets";
   if (path.startsWith(`${base}/categories`) || path.startsWith(`${base}/forms`)) return "tickets";
   if (path.startsWith(`${base}/engagement`)) return "engagement";

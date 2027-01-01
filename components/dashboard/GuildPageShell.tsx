@@ -12,9 +12,9 @@ export function StaffShell({ children }: { children: ReactNode }) {
   return <AppShell>{children}</AppShell>;
 }
 
-// The pre-revamp shell, kept for pages that cannot sit inside the new shell
-// yet (this slice: the transitional tickets route re-homing DashboardClient,
-// whose own bottom navigation conflicts with the new mobile tab bar).
+// The pre-revamp shell. As of Slice 8 (Tickets rebuilt into the new shell)
+// no route renders through this any more; it stays exported for one slice
+// as a fallback and is slated for removal in the Slice 9 sweep.
 export function LegacyStaffShell({ children }: { children: ReactNode }) {
   return (
     <>
