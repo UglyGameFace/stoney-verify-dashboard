@@ -60,7 +60,7 @@ function scopedLinks(selectedGuildId: string): LinkGroup[] {
       links: [
         { href: base || "/", label: "Dashboard", helper: "Live control room", icon: "🏠", match: "exact" },
         { href: base ? `${base}#tickets` : "/#tickets", label: "Tickets", helper: "Open, claim, close", icon: "🎫", match: "ticket-detail", requiresServer: true },
-        { href: base ? `${base}#members` : "/#members", label: "Members", helper: "Search + history", icon: "👥", match: "home-section", requiresServer: true },
+        { href: base ? `${base}/members` : "/servers", label: "Members", helper: "Search + history", icon: "👥", match: "startsWith", requiresServer: true },
       ],
     },
     {

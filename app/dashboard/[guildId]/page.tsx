@@ -385,6 +385,7 @@ async function buildHomeData(session: DashboardAuthSession, guildId: string): Pr
             : joinsThisWeek > 0
               ? `+${joinsThisWeek} joined this week`
               : "Tracked by Dank Shield",
+        href: `${base}/members`,
       },
       {
         key: "Online now",

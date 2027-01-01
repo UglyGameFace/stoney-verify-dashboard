@@ -44,7 +44,9 @@ export type BotCommandAction =
   | "backup_restore_plan"
   | "backup_restore_execute"
   | "backup_set_pinned"
-  | "backup_delete";
+  | "backup_delete"
+  | "members_snapshot"
+  | "member_detail";
 
 export type BotCommandRow = {
   id: string;
@@ -697,6 +699,49 @@ export async function queueBackupDelete(input: {
 }) {
   if (!input.backupId) throw new Error("Missing backupId");
   return insertCommand("backup_delete", { backup_id: input.backupId }, input.requestedBy, input.guildId);
+}
+
+// Members (revamp Slice 7). The roster lives in the bot's member
+// cache and the enrichment stores (leveling Postgres, quarantine
+// Postgres, warns) are split across databases the dashboard cannot
+// join, so both reads go through the bot: the snapshot returns one
+// page of the roster with search / filters / pagination already
+// applied bot-side, and the detail assembles one member's picture
+// from the earlier slices' own stores. Read-only — the page's one
+// write (quarantine restore) reuses Slice 2's queueQuarantineRestore.
+export async function queueMembersSnapshot(input: {
+  guildId?: string | null;
+  search?: string | null;
+  filter?: string | null;
+  roleId?: string | null;
+  page?: number;
+  pageSize?: number;
+  requestedBy?: string | null;
+}) {
+  const page = Math.max(1, Math.trunc(input.page || 1));
+  const pageSize = Math.min(100, Math.max(10, Math.trunc(input.pageSize || 25)));
+  return insertCommand(
+    "members_snapshot",
+    {
+      search: normalizeString(input.search),
+      filter: normalizeString(input.filter) || "all",
+      role_id: normalizeNullable(input.roleId),
+      page,
+      page_size: pageSize,
+    },
+    input.requestedBy,
+    input.guildId
+  );
+}
+
+export async function queueMemberDetail(input: {
+  guildId?: string | null;
+  userId: string;
+  requestedBy?: string | null;
+}) {
+  const userId = normalizeString(input.userId);
+  if (!userId) throw new Error("Missing userId");
+  return insertCommand("member_detail", { user_id: userId }, input.requestedBy, input.guildId);
 }
 
 export async function getBotCommand(commandId: string): Promise<BotCommandRow | null> {

@@ -2543,3 +2543,365 @@ button.ds-only-mobile { display: inline-flex; }
   height: 18px;
   flex: 0 0 auto;
 }
+
+/* ------------------------------------------------------------------
+   Members (revamp Slice 7). Two native shapes from the approved
+   design: desktop = roster table + sticky detail pane; phone =
+   stacked member cards, tap one and the detail becomes its own
+   view (the list column yields). Only tokens are shared.
+   ------------------------------------------------------------------ */
+.ds-mem-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.ds-mem-search {
+  flex: 1 1 auto;
+}
+.ds-mem-search .ds-search-box {
+  width: 100%;
+  min-height: 44px;
+}
+.ds-mem-chips {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.ds-mem-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--ds-line2);
+  background: var(--ds-panel);
+  color: var(--ds-mut);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.ds-mem-chip.on {
+  background: var(--ds-deep);
+  border-color: var(--ds-green);
+  color: var(--ds-ink);
+}
+.ds-mem-chip-count {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 12px;
+  color: var(--ds-lime2);
+}
+.ds-mem-role-select {
+  min-height: 36px;
+  margin-left: auto;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--ds-line2);
+  background: var(--ds-panel);
+  color: var(--ds-ink);
+  font: inherit;
+  font-size: 13px;
+  max-width: 220px;
+}
+.ds-mem-note {
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--ds-line2);
+  border-radius: var(--ds-r-sm);
+  background: var(--ds-panel);
+  color: var(--ds-gold);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.ds-mem-note-error {
+  color: var(--ds-red);
+}
+.ds-mem-layout {
+  display: block;
+}
+@media (min-width: 1024px) {
+  .ds-mem-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 380px;
+    gap: 16px;
+    align-items: start;
+  }
+  .ds-mem-detail-col {
+    position: sticky;
+    top: 16px;
+  }
+}
+@media (max-width: 1023.98px) {
+  .ds-mem-detail-col {
+    display: none;
+  }
+  .ds-mem-layout.has-detail .ds-mem-detail-col {
+    display: block;
+  }
+  .ds-mem-layout.has-detail .ds-mem-list-col {
+    display: none;
+  }
+}
+.ds-mem-state {
+  padding: 22px;
+}
+.ds-mem-state p {
+  color: var(--ds-mut);
+  line-height: 1.55;
+  margin: 6px 0 14px;
+}
+.ds-mem-table-card {
+  padding: 6px 16px;
+  overflow-x: auto;
+}
+.ds-mem-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.ds-mem-table th {
+  text-align: left;
+  padding: 12px 10px;
+  color: var(--ds-dim);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  border-bottom: 1px solid var(--ds-line);
+}
+.ds-mem-table td {
+  padding: 11px 10px;
+  border-bottom: 1px solid var(--ds-line);
+  color: var(--ds-mut);
+  vertical-align: middle;
+}
+.ds-mem-table tbody tr {
+  cursor: pointer;
+}
+.ds-mem-table tbody tr:hover td {
+  background: var(--ds-panel2);
+}
+.ds-mem-table tbody tr.selected td {
+  background: var(--ds-panel3);
+}
+.ds-mem-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+.ds-mem-member-cell {
+  min-width: 150px;
+}
+.ds-mem-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  color: var(--ds-ink);
+  font-weight: 700;
+}
+.ds-mem-roles-cell {
+  max-width: 260px;
+}
+.ds-mem-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ds-mem-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 64px;
+  padding: 10px 14px;
+  border-radius: var(--ds-r);
+  border: 1px solid var(--ds-line);
+  background: var(--ds-panel);
+  color: var(--ds-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.ds-mem-avatar {
+  flex: 0 0 auto;
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  object-fit: cover;
+}
+.ds-mem-avatar-lg {
+  width: 52px;
+  height: 52px;
+}
+.ds-mem-avatar-initial {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--ds-deep);
+  color: var(--ds-lime2);
+  font-weight: 800;
+  font-size: 17px;
+}
+.ds-mem-card-copy {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.ds-mem-card-meta {
+  color: var(--ds-mut);
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ds-mem-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 12px;
+  flex-wrap: wrap;
+}
+.ds-mem-pager-info {
+  color: var(--ds-mut);
+  font-size: 13.5px;
+}
+.ds-mem-pager-btns {
+  display: inline-flex;
+  gap: 8px;
+}
+.ds-mem-detail {
+  padding: 18px;
+}
+.ds-mem-back {
+  margin-bottom: 14px;
+}
+.ds-mem-detail-head {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  margin-bottom: 6px;
+}
+.ds-mem-detail-name {
+  font-size: 19px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+.ds-mem-detail-sub {
+  color: var(--ds-mut);
+  font-size: 13px;
+  margin-top: 2px;
+  word-break: break-all;
+}
+.ds-mem-tags {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+.ds-mem-section {
+  border-top: 1px solid var(--ds-line);
+  padding-top: 14px;
+  margin-top: 14px;
+}
+.ds-mem-section h4 {
+  margin: 0 0 8px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ds-dim);
+}
+.ds-mem-line {
+  margin: 0 0 6px;
+  color: var(--ds-mut);
+  font-size: 14px;
+  line-height: 1.55;
+}
+.ds-mem-line strong {
+  color: var(--ds-ink);
+}
+.ds-mem-faint {
+  margin: 0 0 6px;
+  color: var(--ds-dim);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.ds-mem-role-chips {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.ds-mem-role-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--ds-panel2);
+  border: 1px solid var(--ds-line2);
+  color: var(--ds-ink);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.ds-mem-facts {
+  margin: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.ds-mem-facts dt {
+  color: var(--ds-dim);
+  font-size: 12px;
+  margin-bottom: 2px;
+}
+.ds-mem-facts dd {
+  margin: 0;
+  color: var(--ds-ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+.ds-mem-record-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.ds-mem-record-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--ds-line);
+  font-size: 13.5px;
+}
+.ds-mem-record-list li:last-child {
+  border-bottom: 0;
+}
+.ds-mem-record-reason {
+  color: var(--ds-mut);
+  line-height: 1.45;
+}
+.ds-mem-record-date {
+  color: var(--ds-dim);
+  white-space: nowrap;
+}
+.ds-mem-restore-btns {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+  flex-wrap: wrap;
+}
+.ds-stat-link {
+  text-decoration: none;
+  color: inherit;
+  cursor: pointer;
+}
+.ds-stat-link:hover {
+  border-color: var(--ds-line2);
+}

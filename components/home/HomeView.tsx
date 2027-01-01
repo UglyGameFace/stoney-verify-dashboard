@@ -14,6 +14,8 @@ export type HomeStat = {
   key: string;
   value: string;
   delta: ReactNode;
+  /** When set, the whole stat card links here (Slice 7: Members). */
+  href?: string;
 };
 
 export type HomeNeed = {
@@ -63,13 +65,24 @@ export default function HomeView({ data }: { data: HomeData }) {
 
       {/* stats */}
       <section className="ds-home-stats ds-stats" aria-label="Server numbers">
-        {data.stats.map((stat) => (
-          <div key={stat.key} className="ds-stat">
-            <div className="ds-mono">{stat.key}</div>
-            <div className="ds-stat-value">{stat.value}</div>
-            <div className="ds-stat-delta">{stat.delta}</div>
-          </div>
-        ))}
+        {data.stats.map((stat) => {
+          const body = (
+            <>
+              <div className="ds-mono">{stat.key}</div>
+              <div className="ds-stat-value">{stat.value}</div>
+              <div className="ds-stat-delta">{stat.delta}</div>
+            </>
+          );
+          return stat.href ? (
+            <Link key={stat.key} href={stat.href} className="ds-stat ds-stat-link">
+              {body}
+            </Link>
+          ) : (
+            <div key={stat.key} className="ds-stat">
+              {body}
+            </div>
+          );
+        })}
       </section>
 
       {/* messages this week — wired to the real analytics snapshot in
