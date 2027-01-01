@@ -205,6 +205,25 @@ async function member(browser) {
   await fresh.page.close();
 }
 
+
+async function closeLifecycle(browser) {
+  const {page} = await session(browser, 'staff');
+  await page.goto(home+'/tickets?t=42');
+  await page.locator('.ds-ticket-nav').getByText('Actions').click();
+  await page.getByRole('button',{name:'Close',exact:true}).click();
+  const reason = page.getByPlaceholder('Reason for closing');
+  await reason.fill('fixture-unconfirmed');
+  await page.getByRole('button',{name:'Confirm Close'}).click();
+  await page.getByText('The bot could not confirm ticket closure.').waitFor({timeout:15000});
+  await reason.fill('Resolved');
+  await page.getByRole('button',{name:'Confirm Close'}).click();
+  await page.getByText('Closing...',{exact:true}).waitFor();
+  assert.equal(await page.getByText('The bot reported the ticket closed.').count(),0);
+  await page.getByRole('button',{name:'Already Closed',exact:true}).waitFor({timeout:15000});
+  await page.close();
+  console.log('Ticket close lifecycle checks passed.');
+}
+
 async function main() {
   const server = spawn(process.execPath, ['--require', './tests/dashboard-services.cjs',
     'node_modules/next/dist/bin/next', 'start', '-H', '127.0.0.1', '-p', port], {
@@ -224,6 +243,7 @@ async function main() {
     browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
     await staff(browser);
     await member(browser);
+    await closeLifecycle(browser);
     assert.deepEqual(errors, []);
     console.log('Dashboard browser checks passed.');
   } finally {

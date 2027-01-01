@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { queueAndWaitForBotCommand } from "@/lib/waitForBotCommand";
 
 type TicketCategory = {
   id?: string;
@@ -824,11 +825,22 @@ export default function TicketControls({
     setActionState("closing");
 
     try {
-      await postJson(`/api/tickets/${encodeURIComponent(ticketId)}/close`, {
-        reason: closeReason.trim() || "Resolved",
-      });
+      const result = await queueAndWaitForBotCommand(
+        postJson(`/api/tickets/${encodeURIComponent(ticketId)}/close`, {
+          reason: closeReason.trim() || "Resolved",
+        }),
+        { timeoutMs: 90_000, intervalMs: 3_000 }
+      );
+      if (result.timedOut && ["pending", "processing"].includes(result.command.status)) {
+        setMessage("Close request sent. Still waiting for the bot; the ticket has not been confirmed closed.");
+        return;
+      }
+      if (!result.ok || result.command.result?.closed !== true) {
+        setError(result.command.error || "The bot could not confirm ticket closure.");
+        return;
+      }
 
-      setMessage("Ticket closed.");
+      setMessage("The bot reported the ticket closed.");
       setOpenPanels((prev) => ({
         ...prev,
         close: false,

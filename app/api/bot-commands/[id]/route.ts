@@ -1,79 +1,22 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
 import { getBotCommand } from "@/lib/botCommands";
+import { requireDashboardStaffSession, dashboardAuthJson, dashboardAuthErrorJson, type DashboardAuthSession } from "@/lib/dashboard-auth";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
-type RouteContext = {
-  params: {
-    id: string;
-  };
-};
-
-export async function GET(_req: NextRequest, context: RouteContext) {
+export async function GET(_req: NextRequest, context: { params: { id: string } }) {
+  let session: DashboardAuthSession | null = null;
   try {
-    const commandId =
-      typeof context?.params?.id === "string"
-        ? context.params.id.trim()
-        : "";
-
-    if (!commandId) {
-      return NextResponse.json(
-        {
-          ok: false,
-          error: "Missing command id",
-        },
-        {
-          status: 400,
-          headers: {
-            "Cache-Control": "no-store, max-age=0",
-          },
-        }
-      );
-    }
-
+    session = await requireDashboardStaffSession();
+    const commandId = String(context.params.id || "").trim();
+    if (!commandId) return dashboardAuthJson({ error: "Missing command id" }, 400, session);
     const command = await getBotCommand(commandId);
-
-    if (!command) {
-      return NextResponse.json(
-        {
-          ok: false,
-          error: "Command not found",
-        },
-        {
-          status: 404,
-          headers: {
-            "Cache-Control": "no-store, max-age=0",
-          },
-        }
-      );
+    if (!command || command.guild_id !== session.selectedGuildId) {
+      return dashboardAuthJson({ error: "Command not found" }, 404, session);
     }
-
-    return NextResponse.json(
-      {
-        ok: true,
-        command,
-      },
-      {
-        status: 200,
-        headers: {
-          "Cache-Control": "no-store, max-age=0",
-        },
-      }
-    );
+    return dashboardAuthJson({ ok: true, command }, 200, session);
   } catch (error) {
-    return NextResponse.json(
-      {
-        ok: false,
-        error:
-          error instanceof Error ? error.message : "Unexpected server error",
-      },
-      {
-        status: 500,
-        headers: {
-          "Cache-Control": "no-store, max-age=0",
-        },
-      }
-    );
+    return dashboardAuthErrorJson(error, session, 500);
   }
 }
