@@ -162,6 +162,14 @@ async function fetchUserGuildsWithRefresh(session: BearerSession): Promise<{
     const guilds = (await discordUserFetch("/users/@me/guilds", session.bearer)) as DiscordUserGuild[];
     return { session, guilds: Array.isArray(guilds) ? guilds : [] };
   } catch (error) {
+    // Refresh-retry ONLY on a genuine 401 (Discord rejected the access token).
+    // Refreshing on any other failure — above all a 429 rate limit — rotates
+    // the token family needlessly, and a rotation whose response is lost or
+    // raced leaves the browser holding a dead refresh token; replaying it
+    // makes Discord revoke the whole family. Non-401 errors rethrow so the
+    // route's cached-list fallback and honest error handling can run.
+    const status = Number((error as { status?: unknown })?.status || 0);
+    if (status !== 401) throw error;
     const refreshToken = normalizeString(cookies().get(REFRESH_COOKIE)?.value || session.refreshed?.refresh_token);
     const retrySession = await refreshBearer(refreshToken);
     if (!retrySession) throw error;

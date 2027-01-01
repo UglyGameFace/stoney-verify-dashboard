@@ -288,15 +288,16 @@ async function getBearer(): Promise<{ bearer: string; refreshedTokens: TokenPayl
 }
 
 async function loadUserWithRetry(bearerState: { bearer: string; refreshedTokens: TokenPayload }): Promise<{ bearer: string; refreshedTokens: TokenPayload; user: DiscordUser }> {
-  try {
-    const user = (await discordUserFetch("/users/@me", bearerState.bearer)) as DiscordUser;
-    return { ...bearerState, user };
-  } catch (error) {
-    const retry = await refreshBearer(clean(cookies().get(REFRESH_COOKIE)?.value || bearerState.refreshedTokens?.refresh_token));
-    if (!retry) throw error;
-    const user = (await discordUserFetch("/users/@me", retry.bearer)) as DiscordUser;
-    return { ...retry, user };
-  }
+  // Never refresh the OAuth token while building a session. Session building
+  // also runs inside page renders, where rotated tokens cannot be written
+  // back to cookies: the browser keeps the now-dead refresh token, replays it
+  // later, and Discord answers the replay by revoking the whole token family
+  // (the "works right after login, dead a page later" failure). Any Discord
+  // error here — including rate limits — must surface as-is; the dedicated
+  // /api/auth/refresh route is the only page-side place that rotates tokens,
+  // because it can persist them on its redirect response.
+  const user = (await discordUserFetch("/users/@me", bearerState.bearer)) as DiscordUser;
+  return { ...bearerState, user };
 }
 
 async function loadUserGuildManagerAccess(bearer: string, guildId: string): Promise<{ ok: boolean; error: string | null }> {
