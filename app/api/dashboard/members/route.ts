@@ -42,7 +42,7 @@ export const revalidate = 0;
 // not a staff button), and this route does not invent one.
 
 const WAIT_TIMEOUT_MS = 45_000;
-const WAIT_INTERVAL_MS = 1_500;
+const WAIT_INTERVAL_MS = 500;
 
 function clean(value: unknown): string {
   return String(value ?? "").trim();

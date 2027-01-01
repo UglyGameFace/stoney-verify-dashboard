@@ -229,7 +229,7 @@ function defaultWaitOptions(
 ): WaitForBotCommandOptions {
   return {
     timeoutMs: options?.timeoutMs ?? 60_000,
-    intervalMs: options?.intervalMs ?? 1_500,
+    intervalMs: options?.intervalMs ?? 500,
     signal: options?.signal,
   };
 }

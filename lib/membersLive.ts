@@ -31,6 +31,10 @@ export type MemberRow = {
   verified: boolean;
   hasUnverifiedRole: boolean;
   quarantined: boolean;
+  /** Discord presence string from the bot ("online" | "idle" | "dnd" |
+   * "offline"); only meaningful when the snapshot's presenceAvailable
+   * is true — without the presences intent every row reads offline. */
+  status: string;
   xp: number | null;
   level: number | null;
   warns: number | null;
@@ -42,7 +46,11 @@ export type MembersSnapshot = {
   memberCount: number;
   rosterCount: number;
   rosterPartial: boolean;
-  counts: { total: number; verified: number; unverified: number; quarantined: number };
+  counts: { total: number; verified: number; unverified: number; quarantined: number; online: number | null };
+  /** True when the bot connected with the presences intent and the
+   * online count / per-member statuses are real. False means presence
+   * is unavailable — counts.online is null, never a fabricated 0. */
+  presenceAvailable: boolean;
   xpAvailable: boolean;
   quarantineAvailable: boolean;
   warnsAvailable: boolean;
@@ -156,6 +164,7 @@ function memberRow(raw: unknown): MemberRow | null {
     verified: raw.verified === true,
     hasUnverifiedRole: raw.has_unverified_role === true,
     quarantined: raw.quarantined === true,
+    status: clean(raw.status) || "offline",
     xp: nullableNum(raw.xp),
     level: nullableNum(raw.level),
     warns: nullableNum(raw.warns),
@@ -183,7 +192,9 @@ export function membersSnapshotFromResult(raw: unknown): MembersSnapshot | null 
       verified: Math.trunc(num(counts.verified)),
       unverified: Math.trunc(num(counts.unverified)),
       quarantined: Math.trunc(num(counts.quarantined)),
+      online: typeof counts.online === "number" ? Math.trunc(counts.online) : null,
     },
+    presenceAvailable: raw.presence_available === true,
     xpAvailable: raw.xp_available === true,
     quarantineAvailable: raw.quarantine_available === true,
     warnsAvailable: raw.warns_available === true,

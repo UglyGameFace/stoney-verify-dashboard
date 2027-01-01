@@ -38,10 +38,19 @@ type DetailState = "idle" | "loading" | "ready" | "unavailable";
 
 const FILTERS = [
   { key: "all", label: "All" },
+  { key: "online", label: "Online" },
   { key: "verified", label: "Verified" },
   { key: "unverified", label: "Unverified" },
   { key: "quarantined", label: "Quarantined" },
 ] as const;
+
+const STATUS_LABELS: Record<string, string> = {
+  online: "Online",
+  idle: "Idle",
+  dnd: "Do not disturb",
+  offline: "Offline",
+  invisible: "Offline",
+};
 
 type FilterKey = (typeof FILTERS)[number]["key"] | "role";
 
@@ -297,6 +306,7 @@ export default function MembersClient({ guildId }: { guildId: string }) {
   const chipCount = (key: FilterKey): number | null => {
     if (!counts) return null;
     if (key === "all") return counts.total;
+    if (key === "online") return counts.online;
     if (key === "verified") return counts.verified;
     if (key === "unverified") return counts.unverified;
     if (key === "quarantined") return counts.quarantined;
@@ -384,6 +394,9 @@ export default function MembersClient({ guildId }: { guildId: string }) {
       {snapshot && !snapshot.quarantineAvailable ? (
         <p className="ds-mem-note">Quarantine state isn&apos;t readable right now — the Quarantined filter is paused rather than showing a wrong answer.</p>
       ) : null}
+      {snapshot && !snapshot.presenceAvailable ? (
+        <p className="ds-mem-note">Who&apos;s online isn&apos;t readable right now — the bot&apos;s presence access is off, so the Online filter stays empty instead of guessing. Members set to Invisible count as offline, same as in Discord.</p>
+      ) : null}
       {snapshot && !snapshot.warnsAvailable ? (
         <p className="ds-mem-note">Warning counts aren&apos;t readable right now, so the Record column shows blank instead of zero.</p>
       ) : null}
@@ -451,6 +464,11 @@ export default function MembersClient({ guildId }: { guildId: string }) {
                           <span className="ds-mem-name">{row.name}</span>
                           {row.isBot ? <span className="ds-tag">Bot</span> : null}
                           {row.quarantined ? <span className="ds-tag warn">Quarantined</span> : null}
+                          {snapshot.presenceAvailable ? (
+                            <span className={`ds-mem-status ${row.status}`}>
+                              {STATUS_LABELS[row.status] || "Offline"}
+                            </span>
+                          ) : null}
                         </td>
                         <td className="ds-mem-roles-cell">{rolesLabel(row)}</td>
                         <td className="ds-mono">{row.level !== null ? row.level : "—"}</td>
@@ -497,6 +515,7 @@ export default function MembersClient({ guildId }: { guildId: string }) {
                         {row.quarantined ? <span className="ds-tag warn">Quarantined</span> : null}
                       </span>
                       <span className="ds-mem-card-meta">
+                        {snapshot.presenceAvailable ? `${STATUS_LABELS[row.status] || "Offline"} · ` : ""}
                         {row.roles[0]?.name || "No roles"} ·{" "}
                         {row.level !== null ? `Level ${row.level}` : "No XP yet"} · {recordLabel(row.warns)}
                       </span>
