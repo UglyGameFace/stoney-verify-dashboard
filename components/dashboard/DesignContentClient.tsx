@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   CARD_COLOR_MODES,
   CARD_FONT_STYLES,
@@ -41,7 +41,10 @@ type Sound = {
   volume: number;
   available: boolean;
   custom: boolean;
+  audioUrl: string;
 };
+
+type SoundSlots = { used: number; cap: number; premiumTier: number };
 
 type ContentResponse = {
   ok: boolean;
@@ -965,10 +968,46 @@ function SoundboardSection({
   const [state, setState] = useState<LoadState>("loading");
   const [error, setError] = useState("");
   const [sounds, setSounds] = useState<Sound[]>([]);
+  const [slots, setSlots] = useState<SoundSlots | null>(null);
   const [drafts, setDrafts] = useState<Record<string, { name: string; volume: number; emojiName: string }>>({});
   const [busy, setBusy] = useState<string | null>(null);
   const [status, setStatus] = useState<SectionStatus>(null);
   const [confirmDelete, setConfirmDelete] = useState<Sound | null>(null);
+  const [playingId, setPlayingId] = useState<string | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const playingRef = useRef<string | null>(null);
+  const [uploadName, setUploadName] = useState("");
+  const [uploadFile, setUploadFile] = useState<File | null>(null);
+
+  const setPlaying = useCallback((id: string | null) => {
+    playingRef.current = id;
+    setPlayingId(id);
+  }, []);
+
+  const togglePlay = useCallback(
+    (sound: Sound) => {
+      if (!audioRef.current) audioRef.current = new Audio();
+      const el = audioRef.current;
+      if (playingRef.current === sound.id) {
+        el.pause();
+        setPlaying(null);
+        return;
+      }
+      el.src = sound.audioUrl;
+      el.onended = () => setPlaying(null);
+      void el
+        .play()
+        .then(() => setPlaying(sound.id))
+        .catch(() => setStatus({ kind: "error", text: `“${sound.name}” could not be played.` }));
+    },
+    [setPlaying]
+  );
+
+  useEffect(() => {
+    return () => {
+      audioRef.current?.pause();
+    };
+  }, []);
 
   const load = useCallback(async () => {
     setState("loading");
@@ -980,6 +1019,7 @@ function SoundboardSection({
         throw new Error(data?.error || "The sound list could not be loaded.");
       }
       setSounds(data.sounds);
+      setSlots((data.slots as SoundSlots | null) ?? null);
       setDrafts(
         Object.fromEntries(
           (data.sounds as Sound[]).map((s) => [s.id, { name: s.name, volume: s.volume, emojiName: s.emojiName }])
@@ -996,8 +1036,9 @@ function SoundboardSection({
     void load();
   }, [load]);
 
-  const adopt = useCallback((next: Sound[]) => {
+  const adopt = useCallback((next: Sound[], nextSlots?: SoundSlots | null) => {
     setSounds(next);
+    if (nextSlots !== undefined) setSlots(nextSlots);
     setDrafts(
       Object.fromEntries(next.map((s) => [s.id, { name: s.name, volume: s.volume, emojiName: s.emojiName }]))
     );
@@ -1022,7 +1063,7 @@ function SoundboardSection({
         }),
       });
       const data = await res.json().catch(() => null);
-      if (Array.isArray(data?.sounds)) adopt(data.sounds);
+      if (Array.isArray(data?.sounds)) adopt(data.sounds, (data?.slots as SoundSlots | null) ?? null);
       if (!res.ok || !data?.ok) throw new Error(data?.error || "The edit failed.");
       setStatus({ kind: "saved", text: `Saved "${sound.name}" — verified against Discord.` });
     } catch (err) {
@@ -1042,7 +1083,7 @@ function SoundboardSection({
         body: JSON.stringify({ action: "delete", sound_id: sound.id }),
       });
       const data = await res.json().catch(() => null);
-      if (Array.isArray(data?.sounds)) adopt(data.sounds);
+      if (Array.isArray(data?.sounds)) adopt(data.sounds, (data?.slots as SoundSlots | null) ?? null);
       if (!res.ok || !data?.ok) throw new Error(data?.error || "The delete failed.");
       setStatus({ kind: "saved", text: `Deleted "${sound.name}" — verified against Discord.` });
     } catch (err) {
@@ -1053,10 +1094,81 @@ function SoundboardSection({
     }
   };
 
+  const uploadSound = async () => {
+    const file = uploadFile;
+    const name = uploadName.trim();
+    if (!file) {
+      setStatus({ kind: "error", text: "Pick a clip file first (MP3 or Ogg)." });
+      return;
+    }
+    if (name.length < 2) {
+      setStatus({ kind: "error", text: "Give the clip a name (2–32 characters)." });
+      return;
+    }
+    if (file.size > 512 * 1024) {
+      setStatus({
+        kind: "error",
+        text: `That file is ${(file.size / 1024).toFixed(0)} KB — Discord's soundboard limit is 512 KB.`,
+      });
+      return;
+    }
+    setBusy("upload");
+    setStatus(null);
+    try {
+      // Duration check from the file itself; Discord enforces the
+      // same 5.2s cap server-side if the metadata can't be read.
+      const probeUrl = URL.createObjectURL(file);
+      try {
+        const duration = await new Promise<number>((resolve, reject) => {
+          const el = new Audio();
+          el.preload = "metadata";
+          el.onloadedmetadata = () => resolve(el.duration);
+          el.onerror = () => reject(new Error("unreadable"));
+          el.src = probeUrl;
+        });
+        if (Number.isFinite(duration) && duration > 5.25) {
+          setStatus({
+            kind: "error",
+            text: `That clip runs ${duration.toFixed(1)} seconds — Discord's soundboard limit is 5.2 seconds. Trim it first (Discord's upload review or /dank upload can trim).`,
+          });
+          return;
+        }
+      } catch {
+        // Metadata unreadable — let Discord's own check decide.
+      } finally {
+        URL.revokeObjectURL(probeUrl);
+      }
+      const dataUri = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () => reject(new Error("The file could not be read."));
+        reader.readAsDataURL(file);
+      });
+      const res = await fetch("/api/dashboard/soundboard", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "create", name, sound: dataUri, volume: 1 }),
+      });
+      const data = await res.json().catch(() => null);
+      if (Array.isArray(data?.sounds)) adopt(data.sounds, (data?.slots as SoundSlots | null) ?? null);
+      if (!res.ok || !data?.ok) throw new Error(data?.error || "The upload failed.");
+      setUploadName("");
+      setUploadFile(null);
+      setStatus({ kind: "saved", text: `Uploaded "${name}" — verified against Discord.` });
+    } catch (err) {
+      setStatus({ kind: "error", text: err instanceof Error ? err.message : "The upload failed." });
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const custom = sounds.filter((s) => s.custom);
+  const boardFull = slots !== null && slots.used >= slots.cap;
   const summary =
     state === "ready"
-      ? `${custom.length} server clip${custom.length === 1 ? "" : "s"}`
+      ? slots
+        ? `${slots.used} of ${slots.cap} clips (Boost Level ${slots.premiumTier})`
+        : `${custom.length} server clip${custom.length === 1 ? "" : "s"}`
       : state === "loading"
         ? "Loading clips…"
         : "Clips unavailable";
@@ -1065,17 +1177,55 @@ function SoundboardSection({
     <Section
       id="soundboard"
       title="Soundboard clips"
-      sub="This server's Discord soundboard sounds. Names, emoji and volume are managed here; the audio itself lives in Discord."
+      sub="This server's Discord soundboard sounds. Play them, rename them, set volume, delete them, and upload new clips — all here."
       summary={summary}
       openKey={openKey}
       setOpenKey={setOpenKey}
     >
       <p className="ds-dc-note">
-        No player and no trim editor on this page, on purpose: Discord doesn&apos;t hand out the audio for server
-        sounds, and a clip&apos;s original recording only exists inside the Discord upload review — that&apos;s
-        where trimming lives (upload in Discord → listen → trim → publish). Uploading new clips also stays in
-        Discord (/dank upload → Soundboard Clip).
+        Every clip can be played right here — Discord serves the audio from its own servers. Uploading a
+        ready-made clip works here too: MP3 or Ogg, at most 5.2 seconds and 512 KB, and the clip limit follows
+        this server&apos;s boost level{slots ? ` — currently ${slots.cap} clips at Boost Level ${slots.premiumTier}` : ""}.
+        The one thing that still lives in Discord is trimming a longer recording down to size — that needs the
+        original recording in an editor (Discord&apos;s upload review, or /dank upload → Soundboard Clip).
       </p>
+      {state === "ready" ? (
+        <div className="ds-dc-edit-block">
+          <div className="ds-dc-inline">
+            <label className="ds-field ds-dc-grow">
+              New clip name
+              <input
+                value={uploadName}
+                maxLength={32}
+                placeholder="e.g. airhorn"
+                onChange={(e) => setUploadName(e.target.value)}
+              />
+            </label>
+            <label className="ds-field ds-dc-grow">
+              Clip file (MP3 or Ogg, ≤5.2s, ≤512 KB)
+              <input
+                type="file"
+                accept=".mp3,.ogg,audio/mpeg,audio/ogg"
+                onChange={(e) => setUploadFile(e.target.files?.[0] ?? null)}
+              />
+            </label>
+          </div>
+          {boardFull ? (
+            <p className="ds-empty-note">
+              This server&apos;s soundboard is full — {slots?.used} of {slots?.cap} clips used (Boost Level{" "}
+              {slots?.premiumTier}). Delete a clip to make room, or the server needs more boosts for more slots.
+            </p>
+          ) : null}
+          <button
+            type="button"
+            className="ds-btn small primary"
+            disabled={busy === "upload" || boardFull}
+            onClick={() => void uploadSound()}
+          >
+            {busy === "upload" ? "Uploading…" : "Upload clip"}
+          </button>
+        </div>
+      ) : null}
       {state === "loading" ? <p className="ds-empty-note">Loading clips…</p> : null}
       {state === "unavailable" ? (
         <div>
@@ -1086,7 +1236,7 @@ function SoundboardSection({
         </div>
       ) : null}
       {state === "ready" && custom.length === 0 ? (
-        <p className="ds-empty-note">No server clips yet — upload the first one in Discord with /dank upload.</p>
+        <p className="ds-empty-note">No server clips yet — upload the first one above, or in Discord with /dank upload.</p>
       ) : null}
       {state === "ready" ? (
         <div className="ds-dc-list">
@@ -1095,6 +1245,14 @@ function SoundboardSection({
             return (
               <div className="ds-dc-edit-block" key={sound.id}>
                 <div className="ds-dc-inline">
+                  <button
+                    type="button"
+                    className="ds-btn small"
+                    aria-label={playingId === sound.id ? `Stop ${sound.name}` : `Play ${sound.name}`}
+                    onClick={() => togglePlay(sound)}
+                  >
+                    {playingId === sound.id ? "Stop" : "Play"}
+                  </button>
                   <label className="ds-field ds-dc-grow">
                     Name {!sound.available ? "(unavailable in Discord)" : ""}
                     <input
@@ -1162,7 +1320,7 @@ function SoundboardSection({
             <h3>Delete “{confirmDelete.name}”?</h3>
             <p>
               This removes the sound from the server&apos;s soundboard for everyone. It can&apos;t be undone —
-              the clip would need a fresh upload in Discord.
+              the clip would need a fresh upload.
             </p>
             <div className="ds-dialog-actions">
               <button type="button" className="ds-btn" onClick={() => setConfirmDelete(null)}>
