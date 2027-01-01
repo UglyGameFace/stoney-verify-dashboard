@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { requireDashboardStaffSession, dashboardAuthJson, dashboardAuthErrorJson, type DashboardAuthSession } from "@/lib/dashboard-auth";
-import { getClaimedTicketsAction } from "@/lib/dashboardActions";
+import { loadTicketQueue } from "@/lib/ticketQueue";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -54,19 +54,19 @@ async function handleRequest(_req: NextRequest) {
     const guildId = normalizeNullable(session.selectedGuildId) || "";
     if (!guildId) return buildErrorResponse("Select a server before loading claimed tickets.", 428, session, { error_code: "selected_server_required", needsServerSelection: true });
 
-    const result = await getClaimedTicketsAction({ guildId });
-    if (!result.ok) return buildErrorResponse(result.error || "Failed to load claimed tickets.", 500, session, { selectedGuildId: guildId });
+    const data = await loadTicketQueue(guildId);
+    const rows = data.rows.filter((row) => row.is_claimed);
 
     return buildSuccessResponse(
       {
         selectedGuildId: guildId,
-        queue: result.queue,
-        tickets: result.tickets,
-        total: result.total,
-        unclaimed: result.unclaimed,
-        claimed: result.claimed,
-        staff_id: result.staff_id,
-        staff_name: result.staff_name,
+        queue: rows,
+        tickets: rows,
+        total: data.total,
+        unclaimed: data.unclaimed,
+        claimed: data.claimed,
+        staff_id: normalizeNullable(session.user.discord_id) || undefined,
+        staff_name: normalizeNullable(session.user.username) || undefined,
       },
       session
     );

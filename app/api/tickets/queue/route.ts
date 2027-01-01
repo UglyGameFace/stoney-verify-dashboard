@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { requireDashboardStaffSession, dashboardAuthJson, dashboardAuthErrorJson, type DashboardAuthSession } from "@/lib/dashboard-auth";
-import { getTicketQueueAction } from "@/lib/dashboardActions";
+import { loadTicketQueue } from "@/lib/ticketQueue";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -67,27 +67,18 @@ async function handleRequest(_req: NextRequest) {
       );
     }
 
-    const result = await getTicketQueueAction({ guildId });
-
-    if (!result.ok) {
-      return buildErrorResponse(
-        result.error || "Failed to load ticket queue.",
-        500,
-        session,
-        { selectedGuildId: guildId }
-      );
-    }
+    const data = await loadTicketQueue(guildId);
 
     return buildSuccessResponse(
       {
         selectedGuildId: guildId,
-        queue: result.queue,
-        tickets: result.tickets,
-        total: result.total,
-        unclaimed: result.unclaimed,
-        claimed: result.claimed,
-        staff_id: result.staff_id,
-        staff_name: result.staff_name,
+        queue: data.rows,
+        tickets: data.rows,
+        total: data.total,
+        unclaimed: data.unclaimed,
+        claimed: data.claimed,
+        staff_id: clean(session.user.discord_id) || undefined,
+        staff_name: clean(session.user.username) || undefined,
       },
       session
     );
