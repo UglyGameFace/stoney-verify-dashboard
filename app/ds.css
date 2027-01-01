@@ -1737,6 +1737,28 @@ button.ds-only-mobile { display: inline-flex; }
   line-height: 1.5;
 }
 
+.ds-landing-error-title {
+  font-family: var(--ds-font-head);
+  font-weight: 800;
+  font-size: 16px;
+  margin: 0 0 4px;
+}
+
+.ds-landing-error-cause {
+  margin: 0 0 6px;
+}
+
+.ds-landing-error-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+
+.ds-landing-error-actions .ds-btn {
+  min-height: 48px;
+}
+
 .ds-landing-foot {
   margin-top: 18px;
 }

@@ -224,7 +224,16 @@ function ShellInner({ children, guildIdProp }: { children: ReactNode; guildIdPro
     []
   );
 
-  const tabDestinations = useMemo(() => NAV_DESTINATIONS.filter((dest) => dest.tab), []);
+  // The mobile tab order is its own design decision (mockup: Home /
+  // Tickets / Shield / Stats / More) — it does NOT follow the sidebar's
+  // destination order, which put Stats before Tickets (owner screenshot
+  // 2027-01-01). Sort the tabbed destinations by the tab order, always.
+  const tabDestinations = useMemo(() => {
+    const order = ["home", "tickets", "shield", "stats"];
+    return NAV_DESTINATIONS.filter((dest) => dest.tab).sort(
+      (a, b) => order.indexOf(String(a.tab)) - order.indexOf(String(b.tab))
+    );
+  }, []);
   const serverSub =
     botInstalled === null ? "Loading server…" : botInstalled ? "Bot installed · ready" : "Bot not installed yet";
 

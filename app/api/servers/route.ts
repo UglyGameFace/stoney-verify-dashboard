@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { discordBotFetch, discordUserFetch } from "@/lib/discord-api";
@@ -21,8 +22,17 @@ const ACCESS_COOKIE = "discord_access_token";
 const REFRESH_COOKIE = "discord_refresh_token";
 const EXPIRES_COOKIE = "discord_expires_at";
 const SERVER_CACHE_COOKIE = "dank_manageable_servers_cache";
+// Fresh window: a cached list this young is "recently verified" and can
+// stand in for a live answer (including the signed-out fallback below).
 const SERVER_CACHE_MAX_AGE_SEC = 10 * 60;
 const SERVER_CACHE_MAX_AGE_MS = SERVER_CACHE_MAX_AGE_SEC * 1000;
+// Stale window: on a Discord error (above all a 429) a list up to a day
+// old is still far better than a rate-limit wall — the owner hit exactly
+// that dead end on 2027-01-01 because the cookie itself expired after
+// 10 minutes, so a returning user had NO cache at all. The cookie now
+// lives for the stale window; savedAt governs how much we trust it.
+const SERVER_CACHE_STALE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+const SERVER_CACHE_COOKIE_MAX_AGE_SEC = 24 * 60 * 60;
 
 type DiscordUserGuild = {
   id?: string | null;
@@ -154,6 +164,10 @@ async function getBearerSession(): Promise<BearerSession | null> {
   return { bearer: accessToken, refreshed: null };
 }
 
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 async function fetchUserGuildsWithRefresh(session: BearerSession): Promise<{
   session: BearerSession;
   guilds: DiscordUserGuild[];
@@ -162,6 +176,24 @@ async function fetchUserGuildsWithRefresh(session: BearerSession): Promise<{
     const guilds = (await discordUserFetch("/users/@me/guilds", session.bearer)) as DiscordUserGuild[];
     return { session, guilds: Array.isArray(guilds) ? guilds : [] };
   } catch (error) {
+    // One bounded backoff retry on a genuine 429 before surfacing the
+    // error: Discord's rate-limit windows are usually seconds long, and
+    // the landing picker dead-ended on a bare banner because the first
+    // 429 went straight to the client (2027-01-01). The wait honours
+    // Retry-After, clamped so a huge value can't hang the request;
+    // if the retry also fails, the route's stale-cache fallback runs.
+    const firstStatus = Number((error as { status?: unknown })?.status || 0);
+    if (firstStatus === 429) {
+      const retryAfterSec = Number((error as { retryAfter?: unknown })?.retryAfter || 1);
+      const waitMs = Math.min(4000, Math.max(500, Math.ceil(retryAfterSec * 1000)));
+      await sleep(waitMs);
+      try {
+        const guilds = (await discordUserFetch("/users/@me/guilds", session.bearer)) as DiscordUserGuild[];
+        return { session, guilds: Array.isArray(guilds) ? guilds : [] };
+      } catch {
+        throw error;
+      }
+    }
     // Refresh-retry ONLY on a genuine 401 (Discord rejected the access token).
     // Refreshing on any other failure — above all a 429 rate limit — rotates
     // the token family needlessly, and a rotation whose response is lost or
@@ -334,11 +366,11 @@ function safeDecodeCookieJson(value: string): unknown {
   }
 }
 
-function normalizeCachedServers(value: unknown): CachedServerListPayload | null {
+function normalizeCachedServers(value: unknown, maxAgeMs: number = SERVER_CACHE_STALE_MAX_AGE_MS): CachedServerListPayload | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const record = value as JsonRecord;
   const savedAt = Number(record.savedAt || 0);
-  if (!savedAt || Date.now() - savedAt > SERVER_CACHE_MAX_AGE_MS) return null;
+  if (!savedAt || Date.now() - savedAt > maxAgeMs) return null;
   const rows = Array.isArray(record.servers) ? record.servers : [];
   const servers = rows
     .map((row) => (row && typeof row === "object" && !Array.isArray(row) ? (row as ServerPayloadRow) : null))
@@ -361,15 +393,64 @@ function normalizeCachedServers(value: unknown): CachedServerListPayload | null 
   };
 }
 
-function readServerCache(): CachedServerListPayload | null {
-  return normalizeCachedServers(safeDecodeCookieJson(cookies().get(SERVER_CACHE_COOKIE)?.value || ""));
+function readServerCache(maxAgeMs: number = SERVER_CACHE_STALE_MAX_AGE_MS): CachedServerListPayload | null {
+  return normalizeCachedServers(safeDecodeCookieJson(cookies().get(SERVER_CACHE_COOKIE)?.value || ""), maxAgeMs);
+}
+
+// Server-side per-user list cache (warm-instance memory, keyed by a hash
+// of the user's access token — never the token itself). The cookie cache
+// below is the cross-instance copy; this one survives cookie trimming
+// and is checked first on the error path.
+type GlobalWithServerMemCache = typeof globalThis & {
+  __dankManageableServersMemCache?: Map<string, CachedServerListPayload>;
+};
+const serverMemCache: Map<string, CachedServerListPayload> =
+  (globalThis as GlobalWithServerMemCache).__dankManageableServersMemCache || new Map();
+(globalThis as GlobalWithServerMemCache).__dankManageableServersMemCache = serverMemCache;
+
+function memCacheKey(bearer: string): string {
+  return createHash("sha256").update(normalizeString(bearer)).digest("hex");
+}
+
+function rememberServerList(bearer: string, payload: ServerListPayload): void {
+  const key = normalizeString(bearer);
+  if (!key) return;
+  serverMemCache.set(memCacheKey(key), buildCachePayload(payload));
+}
+
+function recallServerList(bearer: string | null | undefined): CachedServerListPayload | null {
+  const key = normalizeString(bearer || "");
+  if (!key) return null;
+  const cached = serverMemCache.get(memCacheKey(key));
+  if (!cached) return null;
+  if (Date.now() - cached.savedAt > SERVER_CACHE_STALE_MAX_AGE_MS) return null;
+  return cached;
+}
+
+function trimServerRowForCache(row: ServerPayloadRow): ServerPayloadRow {
+  // Only the fields the picker and the selection fallback render — the
+  // full payload rows (invite URLs, check metadata) can push the cache
+  // cookie past the browser's per-cookie size limit, which silently
+  // drops the cookie and with it the whole fallback.
+  return {
+    id: row.id,
+    name: row.name,
+    icon: normalizeString(row.icon) || null,
+    icon_url: normalizeString(row.icon_url) || null,
+    owner: Boolean(row.owner),
+    can_manage: true,
+    bot_installed: Boolean(row.bot_installed),
+    bot_install_state: normalizeString(row.bot_install_state) || null,
+    bot_invite_url: normalizeString(row.bot_invite_url) || null,
+    selected: Boolean(row.selected),
+  } as ServerPayloadRow;
 }
 
 function buildCachePayload(payload: ServerListPayload): CachedServerListPayload {
   return {
     savedAt: Date.now(),
     selectedGuildId: normalizeString(payload.selectedGuildId),
-    servers: payload.servers,
+    servers: payload.servers.map(trimServerRowForCache),
     installedCount: Number(payload.installedCount || 0),
     manageableCount: Number(payload.manageableCount || payload.servers.length),
   };
@@ -381,7 +462,7 @@ function writeServerCache(response: NextResponse, payload: ServerListPayload): N
     response.cookies.set(
       SERVER_CACHE_COOKIE,
       encodeURIComponent(JSON.stringify(cachePayload)),
-      getGuildCookieOptions(SERVER_CACHE_MAX_AGE_SEC)
+      getGuildCookieOptions(SERVER_CACHE_COOKIE_MAX_AGE_SEC)
     );
   } catch {
     // A failed cache write must never block the live server list.
@@ -389,8 +470,17 @@ function writeServerCache(response: NextResponse, payload: ServerListPayload): N
   return response;
 }
 
-function buildCachedServerResponse(reason: string, statusSession: BearerSession | null = null): NextResponse | null {
-  const cached = readServerCache();
+function buildCachedServerResponse(
+  reason: string,
+  statusSession: BearerSession | null = null,
+  bearer: string | null = null,
+  freshOnly: boolean = false
+): NextResponse | null {
+  const maxAgeMs = freshOnly ? SERVER_CACHE_MAX_AGE_MS : SERVER_CACHE_STALE_MAX_AGE_MS;
+  const fromMemory = recallServerList(bearer);
+  const cached =
+    (fromMemory && Date.now() - fromMemory.savedAt <= maxAgeMs ? fromMemory : null) ||
+    readServerCache(maxAgeMs);
   if (!cached) return null;
   return buildJsonResponse(
     {
@@ -438,7 +528,12 @@ export async function GET() {
   const initialSession = await getBearerSession();
 
   if (!initialSession) {
-    const cachedResponse = buildCachedServerResponse("Using a recently verified server list while the Discord login finishes. If this stays stale, reset login once.");
+    const cachedResponse = buildCachedServerResponse(
+      "Using a recently verified server list while the Discord login finishes. If this stays stale, reset login once.",
+      null,
+      null,
+      true
+    );
     if (cachedResponse) return cachedResponse;
     return buildJsonResponse({ error: "Discord login required.", error_code: "signed_out" }, 401);
   }
@@ -497,6 +592,7 @@ export async function GET() {
       botCheckError: botLookup.error,
     };
 
+    rememberServerList(session.bearer, payload);
     const response = buildJsonResponse(payload, 200, session);
     writeServerCache(response, payload);
     return response;
@@ -505,13 +601,19 @@ export async function GET() {
       error instanceof Error
         ? `Discord temporarily rejected the live server list, so the dashboard is showing your recently verified servers instead. ${error.message}`
         : "Discord temporarily rejected the live server list, so the dashboard is showing your recently verified servers instead.",
-      initialSession
+      initialSession,
+      initialSession.bearer
     );
     if (cachedResponse) return cachedResponse;
 
+    const isRateLimit = Number((error as { status?: unknown })?.status || 0) === 429;
     return buildJsonResponse(
-      { error: error instanceof Error ? error.message : "Failed to load Discord servers.", error_code: "server_error" },
-      500,
+      {
+        error: error instanceof Error ? error.message : "Failed to load Discord servers.",
+        error_code: isRateLimit ? "rate_limited" : "server_error",
+        retryable: isRateLimit,
+      },
+      isRateLimit ? 503 : 500,
       initialSession
     );
   }

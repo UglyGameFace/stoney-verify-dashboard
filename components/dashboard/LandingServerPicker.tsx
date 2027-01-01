@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 // The no-server-selected landing, per the approved mockup's Servers
 // design: his manageable servers are tappable cards right here — one
@@ -38,10 +38,14 @@ function dashboardHref(guildId: string): string {
 export default function LandingServerPicker() {
   const [servers, setServers] = useState<ServerRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [retrying, setRetrying] = useState(false);
   const [error, setError] = useState("");
+  const [actionError, setActionError] = useState("");
+  const [notice, setNotice] = useState("");
   const [savingId, setSavingId] = useState("");
   const [message, setMessage] = useState("");
   const autoEnteredRef = useRef(false);
+  const activeRef = useRef(true);
 
   async function selectServer(server: ServerRow) {
     const id = clean(server.id);
@@ -53,7 +57,7 @@ export default function LandingServerPicker() {
         window.location.href = inviteUrl;
         return;
       }
-      setError("Dank Shield is not installed in that server yet. Invite the bot there first, then refresh this page.");
+      setActionError("Dank Shield is not installed in that server yet. Invite the bot there first, then refresh this page.");
       return;
     }
     if (server.selected) {
@@ -61,7 +65,7 @@ export default function LandingServerPicker() {
       return;
     }
     setSavingId(id);
-    setError("");
+    setActionError("");
     try {
       const res = await fetch("/api/servers", {
         method: "POST",
@@ -81,52 +85,68 @@ export default function LandingServerPicker() {
       setMessage(`${clean(server.name) || "Server"} selected — opening it…`);
       window.location.href = dashboardHref(id);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "That server could not be selected right now.");
+      setActionError(err instanceof Error ? err.message : "That server could not be selected right now.");
     } finally {
       setSavingId("");
     }
   }
 
-  useEffect(() => {
-    let active = true;
-    async function load() {
-      try {
-        const res = await fetch("/api/servers", {
-          method: "GET",
-          cache: "no-store",
-          credentials: "same-origin",
-          headers: { "Cache-Control": "no-store" },
-        });
-        const json = (await res.json().catch(() => null)) as {
-          servers?: ServerRow[] | null;
-          selectedGuildId?: string | null;
-          error?: string;
-        } | null;
-        if (!active) return;
-        if (!res.ok || !json) {
-          setError(json?.error || "Your servers could not be loaded. Refresh to try again.");
-          return;
-        }
-        const rows = Array.isArray(json.servers) ? json.servers : [];
-        setServers(rows);
-        // Auto-enter a still-valid prior selection exactly once.
-        const selectedId = clean(json.selectedGuildId);
-        const selectedRow = rows.find((row) => clean(row.id) === selectedId && (row.bot_installed || clean(row.bot_install_state) === "installed"));
-        if (selectedRow && !autoEnteredRef.current) {
-          autoEnteredRef.current = true;
-          window.location.href = dashboardHref(clean(selectedRow.id));
-        }
-      } catch {
-        if (active) setError("Your servers could not be loaded. Refresh to try again.");
-      } finally {
-        if (active) setLoading(false);
+  const load = useCallback(async (isRetry: boolean) => {
+    if (isRetry) setRetrying(true);
+    else setLoading(true);
+    setError("");
+    try {
+      const res = await fetch("/api/servers", {
+        method: "GET",
+        cache: "no-store",
+        credentials: "same-origin",
+        headers: { "Cache-Control": "no-store" },
+      });
+      const json = (await res.json().catch(() => null)) as {
+        servers?: ServerRow[] | null;
+        selectedGuildId?: string | null;
+        error?: string;
+        cached?: boolean;
+        botCheckError?: string | null;
+      } | null;
+      if (!activeRef.current) return;
+      if (!res.ok || !json) {
+        setError(json?.error || "Your servers could not be loaded right now.");
+        return;
+      }
+      const rows = Array.isArray(json.servers) ? json.servers : [];
+      setServers(rows);
+      // The route serves the last verified list when Discord rate-limits
+      // the live check — say so, instead of pretending it's fresh.
+      setNotice(
+        json.cached
+          ? "Discord is rate limiting fresh checks right now, so this is your last verified server list. Everything here still opens."
+          : ""
+      );
+      // Auto-enter a still-valid prior selection exactly once.
+      const selectedId = clean(json.selectedGuildId);
+      const selectedRow = rows.find((row) => clean(row.id) === selectedId && (row.bot_installed || clean(row.bot_install_state) === "installed"));
+      if (selectedRow && !autoEnteredRef.current) {
+        autoEnteredRef.current = true;
+        window.location.href = dashboardHref(clean(selectedRow.id));
+      }
+    } catch {
+      if (activeRef.current) setError("Your servers could not be loaded right now.");
+    } finally {
+      if (activeRef.current) {
+        setLoading(false);
+        setRetrying(false);
       }
     }
-    void load();
-    return () => {
-      active = false;
-    };
   }, []);
+
+  useEffect(() => {
+    activeRef.current = true;
+    void load(false);
+    return () => {
+      activeRef.current = false;
+    };
+  }, [load]);
 
   return (
     <div className="ds-landing">
@@ -137,20 +157,46 @@ export default function LandingServerPicker() {
       </div>
 
       {error ? (
+        <div className="ds-landing-error" role="alert">
+          <p className="ds-landing-error-title">Your servers couldn&apos;t load</p>
+          <p className="ds-landing-error-cause">{error}</p>
+          <p className="ds-landing-error-cause">
+            This is usually Discord rate limiting the dashboard for a few seconds — it clears on its own, and your
+            sign-in is fine.
+          </p>
+          <div className="ds-landing-error-actions">
+            <button type="button" className="ds-btn primary" onClick={() => void load(true)} disabled={retrying}>
+              {retrying ? "Trying again…" : "Retry"}
+            </button>
+            <Link href="/auth-status" className="ds-btn">
+              View Account
+            </Link>
+          </div>
+        </div>
+      ) : null}
+      {actionError ? (
         <p className="ds-landing-error" role="alert">
-          {error}
+          {actionError}
         </p>
       ) : null}
+      {notice ? <p className="ds-landing-note">{notice}</p> : null}
       {message ? <p className="ds-landing-note">{message}</p> : null}
 
       {loading ? (
         <p className="ds-landing-note">Loading your servers…</p>
       ) : servers.length === 0 && !error ? (
-        <p className="ds-landing-note">
-          No servers you can manage were found for this Discord account. If you just installed Dank Shield,
-          refresh in a moment.
-        </p>
-      ) : (
+        <div>
+          <p className="ds-landing-note">
+            No servers you can manage were found for this Discord account. If you just installed Dank Shield,
+            give it a moment, then try again.
+          </p>
+          <div className="ds-landing-error-actions">
+            <button type="button" className="ds-btn" onClick={() => void load(true)} disabled={retrying}>
+              {retrying ? "Trying again…" : "Try again"}
+            </button>
+          </div>
+        </div>
+      ) : servers.length === 0 ? null : (
         <div className="ds-server-grid">
           {servers.map((server) => {
             const id = clean(server.id);
