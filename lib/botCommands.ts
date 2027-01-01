@@ -34,7 +34,17 @@ export type BotCommandAction =
   | "giveaways_snapshot"
   | "giveaway_end_early"
   | "giveaway_reroll"
-  | "giveaway_create";
+  | "giveaway_create"
+  | "verification_snapshot"
+  | "verification_update_settings"
+  | "verification_decide"
+  | "backups_snapshot"
+  | "backups_update_schedule"
+  | "backup_create"
+  | "backup_restore_plan"
+  | "backup_restore_execute"
+  | "backup_set_pinned"
+  | "backup_delete";
 
 export type BotCommandRow = {
   id: string;
@@ -567,6 +577,126 @@ export async function queueGiveawayCreate(input: {
   requestedBy?: string | null;
 }) {
   return insertCommand("giveaway_create", { params: input.params }, input.requestedBy, input.guildId);
+}
+
+// Verification (revamp Slice 6). Config lived only in the Discord
+// setup panels; the page now reads and writes it through the bot:
+// the snapshot derives config through the bot's own policy modules
+// (service state, effective mode, ID allowlist, join gate) plus the
+// pending staff-review queue and month counts; the update runs the
+// bot's own savers/parsers and verifies every patched field on
+// read-back; a staff decision calls the same service functions the
+// Discord staff panel calls, with the token resolved bot-side (it
+// never reaches the dashboard).
+export async function queueVerificationSnapshot(input: {
+  guildId?: string | null;
+  limit?: number;
+  requestedBy?: string | null;
+}) {
+  const limit = Math.min(25, Math.max(1, Math.trunc(input.limit || 10)));
+  return insertCommand("verification_snapshot", { limit }, input.requestedBy, input.guildId);
+}
+
+export async function queueVerificationUpdateSettings(input: {
+  guildId?: string | null;
+  settings: Record<string, Json>;
+  requestedBy?: string | null;
+}) {
+  return insertCommand("verification_update_settings", { settings: input.settings }, input.requestedBy, input.guildId);
+}
+
+export async function queueVerificationDecide(input: {
+  guildId?: string | null;
+  userId: string;
+  decision: "approve" | "deny";
+  requestedBy?: string | null;
+}) {
+  const userId = normalizeString(input.userId);
+  if (!userId) throw new Error("Missing userId");
+  return insertCommand(
+    "verification_decide",
+    { user_id: userId, decision: input.decision },
+    input.requestedBy,
+    input.guildId
+  );
+}
+
+// Backups (revamp Slice 6). Snapshots live in the bot's Postgres and
+// the schedule in its guild config; restores are plan-first — the
+// plan command is a dry run that changes nothing, and execute
+// rebuilds the plan bot-side and runs the restore engine's own
+// apply (preflight + pre-restore safety backup included). Deletes
+// run only when delete_confirmed arrives — the engine's own rule.
+export async function queueBackupsSnapshot(input: {
+  guildId?: string | null;
+  limit?: number;
+  requestedBy?: string | null;
+}) {
+  const limit = Math.min(25, Math.max(1, Math.trunc(input.limit || 10)));
+  return insertCommand("backups_snapshot", { limit }, input.requestedBy, input.guildId);
+}
+
+export async function queueBackupsUpdateSchedule(input: {
+  guildId?: string | null;
+  schedule: Record<string, Json>;
+  requestedBy?: string | null;
+}) {
+  return insertCommand("backups_update_schedule", { schedule: input.schedule }, input.requestedBy, input.guildId);
+}
+
+export async function queueBackupCreate(input: {
+  guildId?: string | null;
+  requestedBy?: string | null;
+}) {
+  return insertCommand("backup_create", {}, input.requestedBy, input.guildId);
+}
+
+export async function queueBackupRestorePlan(input: {
+  guildId?: string | null;
+  backupId: number;
+  requestedBy?: string | null;
+}) {
+  if (!input.backupId) throw new Error("Missing backupId");
+  return insertCommand("backup_restore_plan", { backup_id: input.backupId }, input.requestedBy, input.guildId);
+}
+
+export async function queueBackupRestoreExecute(input: {
+  guildId?: string | null;
+  backupId: number;
+  deleteConfirmed?: boolean;
+  requestedBy?: string | null;
+}) {
+  if (!input.backupId) throw new Error("Missing backupId");
+  return insertCommand(
+    "backup_restore_execute",
+    { backup_id: input.backupId, delete_confirmed: input.deleteConfirmed === true },
+    input.requestedBy,
+    input.guildId
+  );
+}
+
+export async function queueBackupSetPinned(input: {
+  guildId?: string | null;
+  backupId: number;
+  pinned: boolean;
+  requestedBy?: string | null;
+}) {
+  if (!input.backupId) throw new Error("Missing backupId");
+  return insertCommand(
+    "backup_set_pinned",
+    { backup_id: input.backupId, pinned: input.pinned === true },
+    input.requestedBy,
+    input.guildId
+  );
+}
+
+export async function queueBackupDelete(input: {
+  guildId?: string | null;
+  backupId: number;
+  requestedBy?: string | null;
+}) {
+  if (!input.backupId) throw new Error("Missing backupId");
+  return insertCommand("backup_delete", { backup_id: input.backupId }, input.requestedBy, input.guildId);
 }
 
 export async function getBotCommand(commandId: string): Promise<BotCommandRow | null> {

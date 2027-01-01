@@ -2318,3 +2318,228 @@ button.ds-only-mobile { display: inline-flex; }
   flex-wrap: wrap;
   margin-top: 10px;
 }
+
+/* --------------------------------------- verification + backups (Slice 6) */
+
+.ds-tag.danger {
+  background: var(--ds-red);
+  border-color: var(--ds-red);
+  color: #fff;
+}
+
+.ds-ver-stats {
+  margin-top: 16px;
+}
+
+.ds-ver-grid {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+  margin-top: 16px;
+  align-items: start;
+}
+
+@media (min-width: 1024px) {
+  .ds-ver-grid {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  }
+}
+
+.ds-ver-side {
+  display: grid;
+  gap: 16px;
+  align-items: start;
+}
+
+.ds-ver-locked {
+  display: grid;
+  gap: 4px;
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px dashed var(--ds-line2);
+  border-radius: var(--ds-radius);
+  background: var(--ds-panel2);
+}
+
+.ds-ver-locked-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+}
+
+.ds-ver-locked-row + .ds-ver-locked-row {
+  border-top: 1px solid var(--ds-line);
+}
+
+.ds-ver-queue-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 0;
+  border-top: 1px solid var(--ds-line);
+}
+
+.ds-ver-queue-row:first-of-type {
+  border-top: none;
+}
+
+.ds-ver-queue-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  flex: 0 0 auto;
+}
+
+.ds-ver-check-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 0;
+  border-top: 1px solid var(--ds-line);
+}
+
+.ds-ver-check-row:first-of-type {
+  border-top: none;
+}
+
+@media (max-width: 1023px) {
+  .ds-ver-check-extra {
+    display: none;
+  }
+}
+
+.ds-bak-grid {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+  margin-top: 16px;
+  align-items: start;
+}
+
+@media (min-width: 1024px) {
+  .ds-bak-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+
+.ds-bak-holds {
+  list-style: none;
+  margin: 4px 0 8px;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.ds-bak-holds li {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--ds-panel2);
+  border: 1px solid var(--ds-line);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.ds-bak-list {
+  margin-top: 16px;
+}
+
+.ds-bak-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.ds-bak-table th {
+  text-align: left;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ds-dim);
+  padding: 8px 10px 8px 0;
+}
+
+.ds-bak-table td {
+  padding: 12px 10px 12px 0;
+  border-top: 1px solid var(--ds-line);
+  vertical-align: middle;
+}
+
+.ds-bak-name {
+  display: block;
+  font-weight: 700;
+}
+
+.ds-bak-sub {
+  display: block;
+  color: var(--ds-dim);
+  font-size: 12.5px;
+  margin-top: 2px;
+}
+
+.ds-bak-actions {
+  display: inline-flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ds-bak-card {
+  padding: 12px 0;
+  border-top: 1px solid var(--ds-line);
+}
+
+.ds-bak-card:first-of-type {
+  border-top: none;
+}
+
+.ds-bak-card .ds-bak-actions {
+  margin-top: 10px;
+}
+
+.ds-bak-dialog {
+  max-width: 640px;
+  width: calc(100vw - 32px);
+  max-height: 86vh;
+  overflow-y: auto;
+}
+
+.ds-bak-plan-counts {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 12px 0;
+}
+
+.ds-bak-plan-items {
+  list-style: none;
+  margin: 8px 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+  font-size: 13.5px;
+  max-height: 280px;
+  overflow-y: auto;
+}
+
+.ds-bak-delete-opt {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin: 12px 0;
+  padding: 10px 12px;
+  border: 1px solid var(--ds-line2);
+  border-radius: 10px;
+  font-size: 13.5px;
+  line-height: 1.45;
+  cursor: pointer;
+}
+
+.ds-bak-delete-opt input {
+  margin-top: 3px;
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+}
