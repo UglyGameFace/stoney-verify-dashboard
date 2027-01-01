@@ -356,7 +356,7 @@ export default function TicketReplyBox({
           "Cache-Control": "no-store",
         },
         body: JSON.stringify({
-          content: trimmedMessage,
+          message: trimmedMessage,
           attachments: parsedAttachments.attachments,
         }),
       });
@@ -391,73 +391,26 @@ export default function TicketReplyBox({
   }
 
   return (
-    <div className="card premium-reply-box">
-      <div
-        className="row"
-        style={{
-          justifyContent: "space-between",
-          alignItems: "flex-start",
-          gap: 12,
-          flexWrap: "wrap",
-          marginBottom: 14,
-        }}
-      >
-        <div style={{ minWidth: 0, flex: 1 }}>
-          <h2 style={{ marginTop: 0, marginBottom: 6 }}>Reply to Ticket</h2>
-          <div className="muted" style={{ overflowWrap: "anywhere" }}>
-            Send a staff response, keep the dashboard transcript clean, and mirror the
-            reply into Discord when the ticket is linked.
-          </div>
-        </div>
-
-        <div className="reply-toolbar-pills">
-          <span className={`reply-pill ${remainingCharacters < 300 ? "warn" : ""}`}>
-            {remainingCharacters} chars left
-          </span>
-          <span className={`reply-pill ${invalidAttachmentCount > 0 ? "danger" : ""}`}>
-            {attachmentCount} attachment{attachmentCount === 1 ? "" : "s"}
-          </span>
-        </div>
-      </div>
-
+    <div className="ds-ticket-reply">
       <ToneBanner tone="error">{error}</ToneBanner>
       <ToneBanner tone="info">{success}</ToneBanner>
       <ToneBanner tone="warn">{warning}</ToneBanner>
-
-      <form onSubmit={handleSubmit} className="space">
-        <div className="reply-section">
-          <div className="reply-section-title">Message</div>
-          <textarea
-            className="textarea reply-textarea"
-            rows={7}
-            value={message}
-            onChange={(e) => setMessage(e.target.value)}
-            placeholder="Write your staff reply here..."
-            maxLength={MAX_MESSAGE_LENGTH + 50}
-          />
-          <div className="reply-help-row">
-            <div className="muted" style={{ fontSize: 13 }}>
-              Keep it clear, human, and useful. This becomes part of the premium staff
-              workspace history.
-            </div>
-            <div
-              className={`reply-counter ${
-                remainingCharacters < 0
-                  ? "danger"
-                  : remainingCharacters < 300
-                    ? "warn"
-                    : ""
-              }`}
-            >
-              {message.length}/{MAX_MESSAGE_LENGTH}
-            </div>
-          </div>
+      <form onSubmit={handleSubmit}>
+        <div className="ds-compose">
+          <textarea rows={2} value={message} onChange={event => setMessage(event.target.value)}
+            aria-label="Reply to member" placeholder="Reply to member…" disabled={busy}
+            maxLength={MAX_MESSAGE_LENGTH} />
+          <button type="submit" className="ds-btn primary"
+            disabled={busy || !trimmedMessage || remainingCharacters < 0 || invalidAttachmentCount > 0}>
+            {busy ? "Sending…" : "Send"}
+          </button>
         </div>
-
-        <div className="reply-section">
-          <div className="reply-section-title">Attachment URLs</div>
+        {remainingCharacters < 300 && <span className="ds-support-muted">{remainingCharacters} characters left</span>}
+        <details>
+          <summary>Attachments{attachmentCount ? ` (${attachmentCount})` : ""}{invalidAttachmentCount ? " · Check URLs" : ""}</summary>
           <textarea
-            className="textarea reply-textarea small"
+            aria-label="Attachment URLs"
+            disabled={busy}
             rows={4}
             value={attachmentInput}
             onChange={(e) => setAttachmentInput(e.target.value)}
@@ -492,108 +445,15 @@ export default function TicketReplyBox({
             attachments={parsedAttachments.attachments}
             onRemove={removeAttachment}
           />
-        </div>
-
-        <div className="reply-footer">
-          <div className="muted reply-footer-note">
-            Replies are saved to <strong>ticket_messages</strong>, logged into activity
-            history, and mirrored to Discord when the ticket is linked.
-          </div>
-
-          <button
-            type="submit"
-            className="button primary"
-            disabled={
-              busy ||
-              !trimmedMessage ||
-              trimmedMessage.length > MAX_MESSAGE_LENGTH ||
-              invalidAttachmentCount > 0
-            }
-            style={{ width: "auto", minWidth: 160 }}
-          >
-            {busy ? "Sending..." : "Send Reply"}
-          </button>
-        </div>
+        </details>
       </form>
-
       <style jsx>{`
-        .premium-reply-box {
-          background:
-            radial-gradient(circle at top right, rgba(93,255,141,0.08), transparent 28%),
-            radial-gradient(circle at bottom left, rgba(99,213,255,0.06), transparent 24%),
-            linear-gradient(180deg, rgba(255,255,255,0.045), rgba(255,255,255,0.015)),
-            linear-gradient(180deg, rgba(14, 25, 35, 0.98), rgba(7, 13, 21, 0.98));
-        }
-
-        .reply-toolbar-pills {
-          display: flex;
-          gap: 8px;
-          flex-wrap: wrap;
-          align-items: center;
-        }
-
-        .reply-pill {
-          display: inline-flex;
-          align-items: center;
-          gap: 6px;
-          border-radius: 999px;
-          padding: 6px 10px;
-          border: 1px solid rgba(255,255,255,0.08);
-          background: rgba(255,255,255,0.04);
-          font-size: 12px;
-          color: var(--text, #dbe4ee);
-        }
-
-        .reply-pill.warn {
-          border-color: rgba(251,191,36,0.22);
-          background: rgba(251,191,36,0.08);
-        }
-
-        .reply-pill.danger {
-          border-color: rgba(248,113,113,0.24);
-          background: rgba(248,113,113,0.08);
-        }
-
-        .reply-section {
-          display: grid;
-          gap: 10px;
-        }
-
-        .reply-section-title {
-          font-size: 12px;
-          font-weight: 800;
-          letter-spacing: 0.08em;
-          text-transform: uppercase;
-          color: var(--muted, #9fb0c3);
-        }
-
-        .reply-textarea {
-          min-height: 150px;
-        }
-
-        .reply-textarea.small {
-          min-height: 96px;
-        }
-
         .reply-help-row {
           display: flex;
           justify-content: space-between;
           align-items: center;
           gap: 10px;
           flex-wrap: wrap;
-        }
-
-        .reply-counter {
-          font-size: 12px;
-          color: var(--muted, #9fb0c3);
-        }
-
-        .reply-counter.warn {
-          color: #fbbf24;
-        }
-
-        .reply-counter.danger {
-          color: #f87171;
         }
 
         .reply-inline-warning {
@@ -696,20 +556,6 @@ export default function TicketReplyBox({
           color: #fecaca;
         }
 
-        .reply-footer {
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          gap: 14px;
-          flex-wrap: wrap;
-        }
-
-        .reply-footer-note {
-          min-width: 0;
-          flex: 1;
-          overflow-wrap: anywhere;
-        }
-
         :global(.warn-banner) {
           border-radius: 14px;
           border: 1px solid rgba(251,191,36,0.2);
@@ -725,17 +571,6 @@ export default function TicketReplyBox({
           }
         }
 
-        @media (max-width: 640px) {
-          .reply-footer {
-            display: grid;
-            grid-template-columns: 1fr;
-          }
-
-          .reply-footer :global(.button) {
-            width: 100% !important;
-            min-width: 0 !important;
-          }
-        }
       `}</style>
     </div>
   );

@@ -5,17 +5,17 @@ from pathlib import Path
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-ROUTE = ROOT / "app/api/user/tickets/create/route.js"
+ROUTE = ROOT / "app/api/user/tickets/create/route.ts"
 CLIENT = ROOT / "components/UserDashboardClient.js"
 
 ROUTE_SNIPPETS = [
     "bot_commands",
     "create_ticket",
-    "findOpenTicket",
-    "findRecentCreateCommand",
-    "ticket_already_open",
-    "ticket_create_already_queued",
-    "requested_by: viewer.discord_id",
+    "findExistingOpenTicket",
+    "findExistingPendingCommand",
+    "existing_open_ticket",
+    "ticket_request_processing",
+    "requested_by: viewer.discordId",
     "category_slug",
     "member_snapshot",
     "dashboard_context",
@@ -29,6 +29,9 @@ CLIENT_SNIPPETS = [
 
 
 def main() -> int:
+    if ROUTE.with_suffix(".js").exists():
+        print("Conflicting JavaScript and TypeScript ticket create routes", file=sys.stderr)
+        return 1
     for path in (ROUTE, CLIENT):
         if not path.exists():
             print(f"missing {path.relative_to(ROOT)}", file=sys.stderr)

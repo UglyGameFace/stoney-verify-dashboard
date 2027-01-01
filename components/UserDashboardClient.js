@@ -3,51 +3,11 @@
 
 import { useEffect, useRef, useState } from "react";
 
-// Slice 10 — this member view renders inside the revamp AppShell, which
-// provides the top bar and the mobile tab bar. The old Topbar and
-// MobileBottomNav chrome is gone; the member tabs below (Home / Tickets /
-// Account) are this view's own in-page switcher, shown at every width.
+import { FALLBACK_CATEGORIES } from "@/lib/memberTickets";
+import useDashboardTab from "@/components/dashboard/DashboardDeepLinkBridge";
+import { MemberShell, MemberTickets, isCurrent, waitForMemberTicket } from "@/components/tickets/MemberSupport";
 
 const USER_TABS = ["home", "tickets", "account"];
-
-const FALLBACK_CATEGORIES = [
-  {
-    id: "fallback-verification",
-    name: "Verification",
-    slug: "verification",
-    description: "Help with pending verification or missing verified access.",
-    intake_type: "verification",
-    button_label: "Open Verification Ticket",
-    is_default: true,
-  },
-  {
-    id: "fallback-appeal",
-    name: "Appeal",
-    slug: "appeal",
-    description: "Appeal a moderation action or request a review.",
-    intake_type: "appeal",
-    button_label: "Open Appeal Ticket",
-    is_default: false,
-  },
-  {
-    id: "fallback-report",
-    name: "Report / Incident",
-    slug: "report",
-    description: "Report a member, suspicious activity, scam, abuse, or another incident.",
-    intake_type: "report",
-    button_label: "Open Report Ticket",
-    is_default: false,
-  },
-  {
-    id: "fallback-question",
-    name: "Question",
-    slug: "question",
-    description: "General support questions, access issues, or guidance.",
-    intake_type: "question",
-    button_label: "Open Question Ticket",
-    is_default: false,
-  },
-];
 
 function safeArray(value) {
   return Array.isArray(value) ? value : [];
@@ -71,29 +31,6 @@ function formatTime(value) {
   if (!value) return "—";
   try {
     return new Date(value).toLocaleString();
-  } catch {
-    return "—";
-  }
-}
-
-function timeAgo(value) {
-  if (!value) return "—";
-
-  try {
-    const ms = new Date(value).getTime();
-    if (!Number.isFinite(ms)) return "—";
-
-    const diff = Date.now() - ms;
-    const seconds = Math.floor(diff / 1000);
-    const minutes = Math.floor(diff / 60000);
-    const hours = Math.floor(diff / 3600000);
-    const days = Math.floor(diff / 86400000);
-
-    if (seconds < 15) return "just now";
-    if (minutes < 1) return `${seconds}s ago`;
-    if (minutes < 60) return `${minutes}m ago`;
-    if (hours < 24) return `${hours}h ago`;
-    return `${days}d ago`;
   } catch {
     return "—";
   }
@@ -123,6 +60,7 @@ function getVerificationState(member, verificationFlags = [], viewer = {}) {
     const normalized = normalizeLabel(viewerVerification);
 
     if (normalized.includes("staff")) return { label: "Staff", tone: "low" };
+    if (normalized.includes("unverified")) return { label: "Pending Verification", tone: "medium" };
     if (normalized.includes("verified")) return { label: "Verified", tone: "low" };
     if (normalized.includes("pending")) {
       return { label: "Pending Verification", tone: "medium" };
@@ -149,6 +87,7 @@ function getAccessLabel(member, viewer = {}) {
   if (viewerAccess) {
     const normalized = normalizeLabel(viewerAccess);
     if (normalized.includes("staff")) return "Staff";
+    if (normalized.includes("unverified")) return "Limited";
     if (normalized.includes("verified")) return "Verified";
     if (normalized.includes("limited")) return "Limited";
     if (normalized.includes("not synced")) return "Not Synced Yet";
@@ -600,81 +539,13 @@ function getRecentVouches(initialData) {
   return safeArray(initialData?.vouches).slice(0, 4);
 }
 
-function getPrimaryAction({ member, openTicket, verificationFlags, viewer }) {
-  const hasFlags = safeArray(verificationFlags).some((f) => Boolean(f?.flagged));
-  const verification = getVerificationState(member, verificationFlags, viewer);
-
-  if (openTicket) {
-    return {
-      title: "You already have an open ticket",
-      body: "Keep updates in that same thread so staff can help you faster.",
-      primaryLabel: "View My Ticket",
-      primaryTab: "tickets",
-      secondaryLabel: "View Account",
-      secondaryTab: "account",
-      suggestedCategorySlug: null,
-      tone: "low",
-    };
-  }
-
-  if (member?.has_unverified || verification.label === "Pending Verification") {
-    return {
-      title: "You still need verification",
-      body: "Open a verification ticket so staff can review your access.",
-      primaryLabel: "Open Verification Ticket",
-      primaryTab: "home",
-      secondaryLabel: "View Account",
-      secondaryTab: "account",
-      suggestedCategorySlug: "verification",
-      tone: "medium",
-    };
-  }
-
-  if (hasFlags || verification.label === "Needs Review") {
-    return {
-      title: "Your account needs review",
-      body: "Open a support ticket so staff can manually review your account state.",
-      primaryLabel: "Open Review Ticket",
-      primaryTab: "home",
-      secondaryLabel: "View Account",
-      secondaryTab: "account",
-      suggestedCategorySlug: "verification",
-      tone: "danger",
-    };
-  }
-
-  if (member?.has_verified_role || verification.label === "Verified") {
-    return {
-      title: "You are verified",
-      body: "If something still looks wrong, open the support category that best matches your issue.",
-      primaryLabel: "Open Support Ticket",
-      primaryTab: "home",
-      secondaryLabel: "View My Tickets",
-      secondaryTab: "tickets",
-      suggestedCategorySlug: null,
-      tone: "low",
-    };
-  }
-
-  return {
-    title: "Need help?",
-    body: "Open the support category that best matches your issue.",
-    primaryLabel: "Open Support Ticket",
-    primaryTab: "home",
-    secondaryLabel: "View Account",
-    secondaryTab: "account",
-    suggestedCategorySlug: null,
-    tone: "medium",
-  };
-}
-
 function StatusBadge({ label, tone = "default" }) {
   return <span className={`badge ${tone}`}>{label}</span>;
 }
 
 function Section({ title, subtitle, children, actions = null, tone = "default" }) {
   return (
-    <div className={`card member-section tone-${tone}`}>
+    <div className={`ds-card member-section tone-${tone}`}>
       <div
         className="row"
         style={{
@@ -696,149 +567,6 @@ function Section({ title, subtitle, children, actions = null, tone = "default" }
         {actions}
       </div>
       {children}
-    </div>
-  );
-}
-
-function OverviewTiles({ verification, openTicket, member, viewer, recentActivityCount = 0 }) {
-  const accessLabel = getAccessLabel(member, viewer);
-
-  return (
-    <div className="summary-grid">
-      <div className="summary-tile neon-green">
-        <div className="ticket-info-label">Verification</div>
-        <div className="summary-value">{verification.label}</div>
-      </div>
-
-      <div className="summary-tile neon-blue">
-        <div className="ticket-info-label">Open Ticket</div>
-        <div className="summary-value">{openTicket ? "Yes" : "No"}</div>
-      </div>
-
-      <div className="summary-tile neon-purple">
-        <div className="ticket-info-label">Access</div>
-        <div className="summary-value">{accessLabel}</div>
-      </div>
-
-      <div className="summary-tile neon-blue">
-        <div className="ticket-info-label">Recent Activity</div>
-        <div className="summary-value">{recentActivityCount}</div>
-      </div>
-    </div>
-  );
-}
-
-function CurrentTicketCard({ ticket, initialData }) {
-  if (!ticket) {
-    return <div className="empty-state">You do not currently have an open ticket.</div>;
-  }
-
-  const discordUrl = buildDiscordChannelUrl(ticket, initialData);
-
-  return (
-    <div className="ticket-row-card emphasis">
-      <div
-        className="row"
-        style={{
-          justifyContent: "space-between",
-          alignItems: "flex-start",
-          gap: 12,
-          flexWrap: "wrap",
-        }}
-      >
-        <div style={{ minWidth: 0, flex: 1 }}>
-          <div className="profile-name" style={{ fontSize: 18 }}>
-            {safeText(ticket?.title, "Open Ticket")}
-          </div>
-          <div className="muted" style={{ marginTop: 6 }}>
-            Updated {timeAgo(ticket?.updated_at || ticket?.created_at)}
-          </div>
-        </div>
-
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          <StatusBadge label={safeText(ticket?.status)} tone="medium" />
-          <StatusBadge label={safeText(ticket?.priority)} />
-        </div>
-      </div>
-
-      <div className="info-grid" style={{ marginTop: 12 }}>
-        <div className="mini-card">
-          <div className="ticket-info-label">Category</div>
-          <div>{safeText(ticket?.matched_category_name || ticket?.category)}</div>
-        </div>
-
-        <div className="mini-card">
-          <div className="ticket-info-label">Channel</div>
-          <div>{safeText(ticket?.channel_name || ticket?.channel_id)}</div>
-        </div>
-
-        <div className="mini-card">
-          <div className="ticket-info-label">Created</div>
-          <div>{formatTime(ticket?.created_at)}</div>
-        </div>
-
-        <div className="mini-card">
-          <div className="ticket-info-label">Claimed By</div>
-          <div>{safeText(ticket?.claimed_by)}</div>
-        </div>
-      </div>
-
-      {discordUrl ? (
-        <div style={{ marginTop: 12 }}>
-          <a
-            href={discordUrl}
-            target="_blank"
-            rel="noreferrer"
-            className="button ghost"
-            style={{ width: "auto", minWidth: 180, textAlign: "center", textDecoration: "none" }}
-          >
-            Open In Discord
-          </a>
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
-function CategoryCard({ category, highlighted, onUseThisCategory, isCreating }) {
-  return (
-    <div className={`ticket-row-card category-card ${highlighted ? "emphasis" : ""}`}>
-      <div
-        className="row"
-        style={{
-          justifyContent: "space-between",
-          alignItems: "flex-start",
-          gap: 12,
-          flexWrap: "wrap",
-        }}
-      >
-        <div style={{ minWidth: 0, flex: 1 }}>
-          <div className="profile-name" style={{ fontSize: 16 }}>
-            {safeText(category?.name)}
-          </div>
-          <div className="muted" style={{ marginTop: 6, lineHeight: 1.55 }}>
-            {safeText(category?.description, "No description provided.")}
-          </div>
-        </div>
-
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          <StatusBadge label={safeText(category?.intake_type, "general")} />
-          {category?.is_default ? <StatusBadge label="Default" tone="low" /> : null}
-          {highlighted ? <StatusBadge label="Recommended" tone="medium" /> : null}
-        </div>
-      </div>
-
-      <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 14 }}>
-        <button
-          type="button"
-          className="button primary"
-          style={{ width: "auto", minWidth: 190 }}
-          onClick={() => onUseThisCategory(category)}
-          disabled={isCreating}
-        >
-          {isCreating ? "Submitting..." : safeText(category?.button_label, "Use This Category")}
-        </button>
-      </div>
     </div>
   );
 }
@@ -871,25 +599,22 @@ function TicketActions({
             href={discordUrl}
             target="_blank"
             rel="noreferrer"
-            className="button ghost"
+            className="ds-btn"
             style={{ width: "auto", minWidth: 150, textAlign: "center", textDecoration: "none" }}
           >
             Open In Discord
           </a>
         ) : null}
 
-        <button
-          type="button"
-          className="button ghost"
-          style={{ width: "auto", minWidth: 150 }}
-          onClick={() => copyText(safeText(ticket?.channel_id, ""), "Channel ID copied.")}
-        >
-          Copy Channel ID
-        </button>
+        {ticket.channel_id && (
+          <button type="button" className="ds-btn" onClick={() => copyText(ticket.channel_id, "Channel ID copied.")}>
+            Copy channel ID
+          </button>
+        )}
 
         <button
           type="button"
-          className="button ghost"
+          className="ds-btn"
           style={{ width: "auto", minWidth: 160 }}
           onClick={() => copyText(buildTicketSummary(ticket), "Ticket summary copied.")}
         >
@@ -898,7 +623,7 @@ function TicketActions({
 
         <button
           type="button"
-          className="button ghost"
+          className="ds-btn"
           style={{ width: "auto", minWidth: 150 }}
           onClick={onRefreshStatus}
         >
@@ -908,7 +633,7 @@ function TicketActions({
         {isClosed && !isDeleted ? (
           <button
             type="button"
-            className="button ghost"
+            className="ds-btn"
             style={{ width: "auto", minWidth: 170 }}
             onClick={onRequestReopen}
           >
@@ -916,81 +641,6 @@ function TicketActions({
           </button>
         ) : null}
       </div>
-    </div>
-  );
-}
-
-function TicketCard({
-  ticket,
-  expanded,
-  onToggle,
-  initialData,
-  onRefreshStatus,
-  onRequestReopen,
-  onNotice,
-}) {
-  return (
-    <div className={`ticket-row-card ticket-card-shell ${expanded ? "expanded" : ""}`}>
-      <button
-        type="button"
-        className="ticket-card-button"
-        onClick={onToggle}
-        aria-expanded={expanded}
-      >
-        <div
-          className="row"
-          style={{
-            justifyContent: "space-between",
-            alignItems: "flex-start",
-            gap: 12,
-            flexWrap: "wrap",
-            width: "100%",
-          }}
-        >
-          <div style={{ minWidth: 0, flex: 1, textAlign: "left" }}>
-            <div className="profile-name" style={{ fontSize: 17 }}>
-              {safeText(ticket?.title, "Ticket")}
-            </div>
-            <div className="muted" style={{ marginTop: 6, lineHeight: 1.5 }}>
-              {safeText(ticket?.matched_category_name || ticket?.category)} •{" "}
-              {safeText(ticket?.channel_name || ticket?.channel_id)}
-            </div>
-          </div>
-
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <StatusBadge label={safeText(ticket?.status)} />
-            <StatusBadge label={safeText(ticket?.priority)} />
-          </div>
-        </div>
-
-        <div
-          className="row"
-          style={{
-            justifyContent: "space-between",
-            alignItems: "center",
-            marginTop: 12,
-            gap: 12,
-            flexWrap: "wrap",
-          }}
-        >
-          <div className="muted" style={{ textAlign: "left" }}>
-            Updated {timeAgo(ticket?.updated_at || ticket?.created_at)}
-          </div>
-          <div className="muted" style={{ fontWeight: 800 }}>
-            {expanded ? "Hide Actions" : "Open Actions"}
-          </div>
-        </div>
-      </button>
-
-      {expanded ? (
-        <TicketActions
-          ticket={ticket}
-          initialData={initialData}
-          onRefreshStatus={onRefreshStatus}
-          onRequestReopen={onRequestReopen}
-          onNotice={onNotice}
-        />
-      ) : null}
     </div>
   );
 }
@@ -1065,9 +715,9 @@ function RecentActivitySection({ recentActivity, recentTickets }) {
         <div className="empty-state">No recent ticket activity has shown up yet.</div>
       ) : (
         <div className="space">
-          {safeArray(recentActivity).map((event) => (
+          {safeArray(recentActivity).map((event, index) => (
             <ActivityCard
-              key={event?.id || `${event?.event_type || "event"}-${event?.created_at || Math.random()}`}
+              key={`${event.id || event.event_type}-${index}`}
               event={event}
               ticketLookup={ticketLookup}
             />
@@ -1075,285 +725,6 @@ function RecentActivitySection({ recentActivity, recentTickets }) {
         </div>
       )}
     </Section>
-  );
-}
-
-function HomeExtraSignals({
-  initialData,
-  member,
-  verificationFlags,
-  viewer,
-  openTicket,
-}) {
-  const entryFacts = getEntryFacts(initialData, member);
-  const relationships = getDashboardRelationships(initialData);
-  const ticketSummary = safeObject(initialData?.ticketSummary);
-  const verificationSummary = getDashboardVerificationSummary(
-    initialData,
-    member,
-    verificationFlags,
-    viewer
-  );
-  const historicalNames = getHistoricalNameList(initialData, viewer, member);
-
-  return (
-    <>
-      <div className="info-grid" style={{ marginTop: 14 }}>
-        <div className="mini-card">
-          <div className="ticket-info-label">Total Tickets</div>
-          <div>{safeCount(ticketSummary?.total)}</div>
-        </div>
-
-        <div className="mini-card">
-          <div className="ticket-info-label">Open / Claimed</div>
-          <div>{safeCount(ticketSummary?.open, openTicket ? 1 : 0)}</div>
-        </div>
-
-        <div className="mini-card">
-          <div className="ticket-info-label">Verification Flags</div>
-          <div>{safeCount(verificationSummary?.flag_count)}</div>
-        </div>
-
-        <div className="mini-card">
-          <div className="ticket-info-label">Joined Via</div>
-          <div>{safeText(entryFacts?.sourceLabel, "Unknown")}</div>
-        </div>
-
-        <div className="mini-card">
-          <div className="ticket-info-label">Entry Confidence</div>
-          <div>{safeText(entryFacts?.truthStatus, "unknown")}</div>
-        </div>
-
-        <div className="mini-card">
-          <div className="ticket-info-label">Vouches</div>
-          <div>{safeCount(relationships?.vouch_count)}</div>
-        </div>
-
-        <div className="mini-card">
-          <div className="ticket-info-label">Latest VC Status</div>
-          <div>{safeText(verificationSummary?.vc_latest_status, "—")}</div>
-        </div>
-      </div>
-
-      <div className="mini-card" style={{ marginTop: 14 }}>
-        <div className="ticket-info-label">Entry Trail</div>
-        <div style={{ lineHeight: 1.65 }}>
-          {safeText(entryFacts?.truthReason, "No entry trail is visible yet.")}
-        </div>
-        {entryFacts?.sourceDetail ? (
-          <div className="muted" style={{ marginTop: 8, lineHeight: 1.6 }}>
-            {entryFacts.sourceDetail}
-          </div>
-        ) : null}
-      </div>
-
-      {historicalNames.length > 1 ? (
-        <div style={{ marginTop: 14 }}>
-          <div className="ticket-info-label" style={{ marginBottom: 8 }}>
-            Known Names
-          </div>
-          <div className="roles">
-            {historicalNames.map((name) => (
-              <span key={name} className="badge">
-                {name}
-              </span>
-            ))}
-          </div>
-        </div>
-      ) : null}
-    </>
-  );
-}
-
-function HomeTab({
-  member,
-  openTicket,
-  verificationFlags,
-  categories,
-  initialData,
-  onUseCategory,
-  onGoToTab,
-  isCreating,
-  recentActivity,
-}) {
-  const viewer = initialData?.viewer || {};
-  const verification = getVerificationState(member, verificationFlags, viewer);
-  const action = getPrimaryAction({ member, openTicket, verificationFlags, viewer });
-  const visibleCategories = getVisibleCategories(categories);
-
-  return (
-    <div className="user-dashboard-grid">
-      <Section title="Overview" subtitle="Your status and next step" tone="account">
-        <OverviewTiles
-          verification={verification}
-          openTicket={openTicket}
-          member={member}
-          viewer={viewer}
-          recentActivityCount={safeArray(recentActivity).length}
-        />
-
-        <div className={`status-panel ${action.tone}`} style={{ marginTop: 14 }}>
-          <div className="status-title">{action.title}</div>
-          <div className="muted" style={{ lineHeight: 1.6 }}>
-            {action.body}
-          </div>
-
-          <div
-            style={{
-              display: "flex",
-              gap: 10,
-              flexWrap: "wrap",
-              marginTop: 14,
-            }}
-          >
-            <button
-              type="button"
-              className="button primary"
-              style={{ width: "auto", minWidth: 170 }}
-              onClick={() => onGoToTab(action.primaryTab)}
-              disabled={isCreating}
-            >
-              {action.primaryLabel}
-            </button>
-
-            <button
-              type="button"
-              className="button ghost"
-              style={{ width: "auto", minWidth: 170 }}
-              onClick={() => onGoToTab(action.secondaryTab)}
-              disabled={isCreating}
-            >
-              {action.secondaryLabel}
-            </button>
-          </div>
-        </div>
-
-        <HomeExtraSignals
-          initialData={initialData}
-          member={member}
-          verificationFlags={verificationFlags}
-          viewer={viewer}
-          openTicket={openTicket}
-        />
-      </Section>
-
-      <Section
-        title="Current Ticket"
-        subtitle="Your active support thread"
-        tone="ticket"
-      >
-        <CurrentTicketCard ticket={openTicket} initialData={initialData} />
-      </Section>
-
-      <Section
-        title="Support Categories"
-        subtitle="Pick the category that best matches your issue"
-        tone="categories"
-      >
-        <div className="space">
-          {visibleCategories.map((category) => {
-            const highlighted =
-              action?.suggestedCategorySlug &&
-              String(category?.slug || "").trim().toLowerCase() ===
-                String(action.suggestedCategorySlug || "").trim().toLowerCase();
-
-            return (
-              <CategoryCard
-                key={category.id}
-                category={category}
-                highlighted={highlighted}
-                onUseThisCategory={onUseCategory}
-                isCreating={isCreating}
-              />
-            );
-          })}
-        </div>
-      </Section>
-    </div>
-  );
-}
-
-function TicketsTab({
-  recentTickets,
-  recentActivity,
-  initialData,
-  isPolling,
-  onRefreshAllTickets,
-  onRequestReopen,
-  onNotice,
-}) {
-  const [expandedTicketId, setExpandedTicketId] = useState(null);
-
-  const activeTickets = safeArray(recentTickets).filter((ticket) =>
-    ["open", "claimed"].includes(normalizeStatus(ticket?.status))
-  );
-
-  const closedTickets = safeArray(recentTickets)
-    .filter((ticket) => normalizeStatus(ticket?.status) === "closed")
-    .slice(0, 8);
-
-  function toggleTicket(id) {
-    setExpandedTicketId((prev) => (prev === id ? null : id));
-  }
-
-  return (
-    <div className="user-dashboard-grid">
-      <Section
-        title="Active Tickets"
-        subtitle={`${activeTickets.length} active ticket${activeTickets.length === 1 ? "" : "s"}`}
-        tone="ticket"
-        actions={isPolling ? <span className="badge medium">Refreshing…</span> : null}
-      >
-        {!activeTickets.length ? (
-          <div className="empty-state">You do not currently have an active ticket.</div>
-        ) : (
-          <div className="space">
-            {activeTickets.map((ticket) => (
-              <TicketCard
-                key={ticket.id}
-                ticket={ticket}
-                expanded={expandedTicketId === ticket.id}
-                onToggle={() => toggleTicket(ticket.id)}
-                initialData={initialData}
-                onRefreshStatus={onRefreshAllTickets}
-                onRequestReopen={() => onRequestReopen(ticket)}
-                onNotice={onNotice}
-              />
-            ))}
-          </div>
-        )}
-      </Section>
-
-      <Section
-        title="Recent Closed Tickets"
-        subtitle={`${closedTickets.length} recent closed ticket${closedTickets.length === 1 ? "" : "s"}`}
-        tone="history"
-      >
-        {!closedTickets.length ? (
-          <div className="empty-state">No recent closed ticket history found.</div>
-        ) : (
-          <div className="space">
-            {closedTickets.map((ticket) => (
-              <TicketCard
-                key={ticket.id}
-                ticket={ticket}
-                expanded={expandedTicketId === ticket.id}
-                onToggle={() => toggleTicket(ticket.id)}
-                initialData={initialData}
-                onRefreshStatus={onRefreshAllTickets}
-                onRequestReopen={() => onRequestReopen(ticket)}
-                onNotice={onNotice}
-              />
-            ))}
-          </div>
-        )}
-      </Section>
-
-      <RecentActivitySection
-        recentActivity={recentActivity}
-        recentTickets={recentTickets}
-      />
-    </div>
   );
 }
 
@@ -1655,20 +1026,52 @@ export default function UserDashboardClient({ initialData }) {
   const [isCreating, setIsCreating] = useState(false);
   const [isPolling, setIsPolling] = useState(false);
   const [userTickets, setUserTickets] = useState(safeArray(initialData?.recentTickets));
-  const [userOpenTicket, setUserOpenTicket] = useState(initialData?.openTicket || null);
-  const [userRecentActivity, setUserRecentActivity] = useState(
-    safeArray(initialData?.recentActivity)
-  );
+  const [account, setAccount] = useState(null);
+  const [accountError, setAccountError] = useState("");
+  const userRecentActivity = safeArray(account?.recentActivity);
 
   const noticeTimerRef = useRef(null);
+  const polling = useRef(null);
+  const [activityOpen, setActivityOpen] = useState(false);
+  const [message, setMessage] = useState("");
+  useDashboardTab(setActiveTab);
+
+  const needAccount = activeTab === "account" || (activeTab === "tickets" && activityOpen);
+  useEffect(() => {
+    if (!needAccount || account || accountError) return;
+    const controller = new AbortController();
+    async function loadAccount() {
+      try {
+        const response = await fetch("/api/user/dashboard", { cache: "no-store", signal: controller.signal });
+        const data = await response.json();
+        if (!response.ok || !data.ok || data.selectedGuildId !== initialData.selectedGuildId ||
+            data.viewer?.discord_id !== initialData.viewer.discord_id) throw new Error();
+        if (!controller.signal.aborted) setAccount(data);
+      } catch {
+        if (!controller.signal.aborted) setAccountError("Couldn’t load account activity.");
+      }
+    }
+    void loadAccount();
+    return () => controller.abort();
+  }, [needAccount, account, accountError, initialData.selectedGuildId, initialData.viewer.discord_id]);
+
+  const accountState = accountError
+    ? <div role="alert">{accountError} <button type="button" className="ds-btn" onClick={() => setAccountError("")}>Retry</button></div>
+    : <p role="status">Loading account…</p>;
 
   const viewer = initialData?.viewer || {};
   const member = initialData?.member || null;
-  const categories = safeArray(initialData?.categories);
+  const categories = getVisibleCategories(initialData.categories);
+  const [categorySlug, setCategorySlug] = useState(() => {
+    const preferred = member?.has_unverified && categories.find(item => item.intake_type === "verification");
+    return (preferred || categories.find(item => item.is_default) || categories[0]).slug;
+  });
+  const category = categories.find(item => item.slug === categorySlug) || categories[0];
   const verificationFlags = safeArray(initialData?.verificationFlags);
 
   useEffect(() => {
     return () => {
+      polling.current?.abort();
       if (noticeTimerRef.current) {
         window.clearTimeout(noticeTimerRef.current);
       }
@@ -1677,12 +1080,13 @@ export default function UserDashboardClient({ initialData }) {
 
   function goToTab(tab) {
     if (USER_TABS.includes(tab)) {
+      setActivityOpen(false);
       setActiveTab(tab);
-      if (typeof window !== "undefined") {
-        requestAnimationFrame(() => {
-          window.scrollTo({ top: 0, behavior: "smooth" });
-        });
-      }
+      const url = new URL(window.location.href);
+      url.searchParams.set("tab", tab);
+      url.hash = "";
+      window.history.replaceState(null, "", url);
+      window.scrollTo({ top: 0, behavior: "instant" });
     }
   }
 
@@ -1703,10 +1107,11 @@ export default function UserDashboardClient({ initialData }) {
   }
 
   async function refreshTicketsNow() {
+    if (isPolling) return;
     setIsPolling(true);
 
     try {
-      const res = await fetch(`/api/user/dashboard?_ts=${Date.now()}`, {
+      const res = await fetch("/api/user/dashboard?view=tickets", {
         method: "GET",
         cache: "no-store",
         headers: {
@@ -1717,7 +1122,7 @@ export default function UserDashboardClient({ initialData }) {
 
       const data = await res.json().catch(() => null);
 
-      if (!res.ok || !data?.ok) {
+      if (!res.ok || !data?.ok || data.selectedGuildId !== initialData.selectedGuildId) {
         throw new Error(data?.error || "Failed to refresh ticket status.");
       }
 
@@ -1725,13 +1130,9 @@ export default function UserDashboardClient({ initialData }) {
       const nextRecentTickets = Array.isArray(data?.recentTickets)
         ? data.recentTickets
         : [];
-      const nextRecentActivity = Array.isArray(data?.recentActivity)
-        ? data.recentActivity
-        : [];
-
-      setUserOpenTicket(nextOpenTicket);
       setUserTickets(nextRecentTickets);
-      setUserRecentActivity(nextRecentActivity);
+      setAccount(null);
+      setAccountError("");
       showTempNotice("Ticket status refreshed.", "success");
       return Boolean(nextOpenTicket);
     } catch (error) {
@@ -1746,56 +1147,23 @@ export default function UserDashboardClient({ initialData }) {
   }
 
   async function pollForCreatedTicket() {
+    polling.current?.abort();
+    const controller = new AbortController();
+    polling.current = controller;
     setIsPolling(true);
-
-    let found = false;
-
-    for (let attempt = 0; attempt < 10; attempt += 1) {
-      await new Promise((resolve) =>
-        setTimeout(resolve, attempt === 0 ? 1500 : 2200)
-      );
-
-      try {
-        const res = await fetch(`/api/user/dashboard?_ts=${Date.now()}`, {
-          method: "GET",
-          cache: "no-store",
-          headers: {
-            "Cache-Control": "no-store, max-age=0",
-            Pragma: "no-cache",
-          },
-        });
-
-        const data = await res.json().catch(() => null);
-
-        if (!res.ok || !data?.ok) continue;
-
-        const nextOpenTicket = data?.openTicket || null;
-        const nextRecentTickets = Array.isArray(data?.recentTickets)
-          ? data.recentTickets
-          : [];
-        const nextRecentActivity = Array.isArray(data?.recentActivity)
-          ? data.recentActivity
-          : [];
-
-        setUserOpenTicket(nextOpenTicket);
-        setUserTickets(nextRecentTickets);
-        setUserRecentActivity(nextRecentActivity);
-
-        if (nextOpenTicket) {
-          found = true;
-          break;
-        }
-      } catch {
-        // keep polling
-      }
+    try {
+      const data = await waitForMemberTicket(initialData.selectedGuildId, controller.signal);
+      if (!data) return false;
+      setUserTickets(data.recentTickets);
+      showTempNotice("Your ticket is open.", "success");
+      return true;
+    } finally {
+      if (!controller.signal.aborted) setIsPolling(false);
     }
-
-    setIsPolling(false);
-    return found;
   }
 
   async function queueTicketForCategory(category, extraMessage = "") {
-    if (isCreating) return;
+    if (isCreating || isPolling) return;
 
     setIsCreating(true);
 
@@ -1819,7 +1187,6 @@ export default function UserDashboardClient({ initialData }) {
       if (!res.ok) {
         if (res.status === 409 && data?.existing_ticket) {
           const existing = data.existing_ticket;
-          setUserOpenTicket(existing);
           setUserTickets((prev) => {
             const existingRows = safeArray(prev).filter((row) => row?.id !== existing.id);
             return [existing, ...existingRows];
@@ -1838,7 +1205,7 @@ export default function UserDashboardClient({ initialData }) {
             "A ticket request is already being processed. Your Discord ticket should appear shortly.",
             "warn"
           );
-          void pollForCreatedTicket();
+          await pollForCreatedTicket();
           return;
         }
 
@@ -1851,6 +1218,7 @@ export default function UserDashboardClient({ initialData }) {
         "success"
       );
 
+      setMessage("");
       const found = await pollForCreatedTicket();
 
       if (!found) {
@@ -1869,15 +1237,11 @@ export default function UserDashboardClient({ initialData }) {
     }
   }
 
-  function handleUseCategory(category) {
-    queueTicketForCategory(category);
-  }
-
   function handleRequestReopen(ticket) {
     const reopenCategory =
-      getVisibleCategories(categories).find(
-        (item) => String(item?.slug || "").trim().toLowerCase() === "appeal"
-      ) || FALLBACK_CATEGORIES[1] || FALLBACK_CATEGORIES[0];
+      categories.find(
+        item => item.intake_type === "appeal" || item.slug === "appeal"
+      ) || categories[0];
 
     queueTicketForCategory(
       reopenCategory,
@@ -1887,423 +1251,55 @@ export default function UserDashboardClient({ initialData }) {
     );
   }
 
+  const showTickets = activeTab === "tickets";
+  const verification = getVerificationState(member, verificationFlags, viewer);
+  const active = userTickets.some(isCurrent);
   return (
-    <>
-      <main
-        style={{
-          paddingBottom: 24,
-          overflowX: "hidden",
-        }}
-      >
-        {notice ? (
-          <div
-            className={
-              noticeTone === "error"
-                ? "error-banner"
-                : noticeTone === "warn"
-                  ? "warning-banner"
-                  : "info-banner"
-            }
-            style={{ marginBottom: 16 }}
-          >
-            {notice}
+    <MemberShell guildId={initialData.selectedGuildId} active={activeTab} onTab={goToTab}>
+      {notice && <div role={noticeTone === "error" ? "alert" : "status"}>{notice}</div>}
+      {activeTab === "account" ? (
+        account ? <AccountTab viewer={account.viewer} member={account.member} verificationFlags={account.verificationFlags}
+          initialData={account} recentActivity={userRecentActivity} /> : accountState
+      ) : (
+        <>
+          <div className="ds-support-row">
+            <h1>{showTickets ? "My tickets" : `Hi, ${getDisplayName(viewer, member)}`}</h1>
+            {showTickets ? (
+              <button type="button" className="ds-btn small" disabled={isPolling || isCreating} onClick={refreshTicketsNow}>
+                {isPolling ? "Checking…" : "Refresh"}
+              </button>
+            ) : <span className="ds-tag">{verification.label}</span>}
           </div>
-        ) : null}
-
-        <div className="desktop-tab-bar desktop-command-bar">
-          {USER_TABS.map((tab) => (
-            <button
-              key={tab}
-              type="button"
-              className={`desktop-command-pill ${activeTab === tab ? "active" : ""}`}
-              onClick={() => setActiveTab(tab)}
-            >
-              {tab.charAt(0).toUpperCase() + tab.slice(1)}
-            </button>
+          {initialData.ok === false && !active && <div role="alert">Couldn’t load all your details. Check Tickets to refresh.</div>}
+          {!active && (isPolling ? <p role="status">Checking for your ticket…</p> : (
+            <form className="ds-card ds-support-form" onSubmit={event => {
+              event.preventDefault();
+              void queueTicketForCategory(category, message);
+            }}>
+              <label htmlFor="issue-type">What do you need help with?</label>
+              <select id="issue-type" value={categorySlug} onChange={event => setCategorySlug(event.target.value)} disabled={isCreating}>
+                {categories.map(item => <option key={item.id || item.slug} value={item.slug}>{item.name}</option>)}
+              </select>
+              {category.description && <span className="ds-support-muted">{category.description}</span>}
+              <textarea rows={2} aria-label="Describe the issue (optional)" placeholder="Add details (optional)"
+                maxLength={1600} value={message} disabled={isCreating} onChange={event => setMessage(event.target.value)} />
+              <button className="ds-btn primary" disabled={isCreating}>{isCreating ? "Opening…" : "Open ticket"}</button>
+            </form>
           ))}
-        </div>
-
-        <section className={activeTab === "home" ? "user-tab active" : "user-tab"}>
-          <HomeTab
-            member={member}
-            openTicket={userOpenTicket}
-            verificationFlags={verificationFlags}
-            categories={categories}
-            initialData={initialData}
-            onUseCategory={handleUseCategory}
-            onGoToTab={goToTab}
-            isCreating={isCreating}
-            recentActivity={userRecentActivity}
-          />
-        </section>
-
-        <section className={activeTab === "tickets" ? "user-tab active" : "user-tab"}>
-          <TicketsTab
-            recentTickets={userTickets}
-            recentActivity={userRecentActivity}
-            initialData={initialData}
-            isPolling={isPolling}
-            onRefreshAllTickets={refreshTicketsNow}
-            onRequestReopen={handleRequestReopen}
-            onNotice={showTempNotice}
-          />
-        </section>
-
-        <section className={activeTab === "account" ? "user-tab active" : "user-tab"}>
-          <AccountTab
-            viewer={viewer}
-            member={member}
-            verificationFlags={verificationFlags}
-            initialData={initialData}
-            recentActivity={userRecentActivity}
-          />
-        </section>
-      </main>
-
-      <style jsx>{`
-        .desktop-tab-bar {
-          display: flex;
-          gap: 10px;
-          flex-wrap: wrap;
-          margin-bottom: 16px;
-        }
-
-        .user-tab {
-          display: none;
-        }
-
-        .user-tab.active {
-          display: block;
-          padding-bottom: 12px;
-        }
-
-        .user-dashboard-grid {
-          display: grid;
-          gap: 16px;
-          min-width: 0;
-        }
-
-        .member-section {
-          border-radius: 24px;
-          min-width: 0;
-          overflow: hidden;
-        }
-
-        .member-section.tone-account {
-          box-shadow: var(--shadow-strong), var(--glow-green);
-        }
-
-        .member-section.tone-ticket,
-        .member-section.tone-history {
-          box-shadow: var(--shadow), var(--glow-purple);
-        }
-
-        .member-section.tone-categories {
-          box-shadow: var(--shadow-strong), var(--glow-green);
-        }
-
-        .ticket-row-card {
-          border: 1px solid rgba(255, 255, 255, 0.08);
-          background:
-            radial-gradient(circle at top right, rgba(93,255,141,0.06), transparent 36%),
-            rgba(255,255,255,0.025);
-          border-radius: 22px;
-          padding: 14px;
-          min-width: 0;
-          overflow-wrap: anywhere;
-        }
-
-        .ticket-row-card.emphasis,
-        .category-card.emphasis {
-          border-color: rgba(99, 213, 255, 0.2);
-          background:
-            radial-gradient(circle at top right, rgba(99,213,255,0.10), transparent 36%),
-            rgba(99,213,255,0.06);
-        }
-
-        .activity-card {
-          background:
-            radial-gradient(circle at top right, rgba(178,109,255,0.07), transparent 36%),
-            rgba(255,255,255,0.025);
-        }
-
-        .profile-name {
-          font-size: 20px;
-          font-weight: 900;
-          color: var(--text-strong, #f8fafc);
-          line-height: 1.05;
-          overflow-wrap: anywhere;
-          letter-spacing: -0.03em;
-        }
-
-        .space {
-          display: grid;
-          gap: 12px;
-          min-width: 0;
-        }
-
-        .roles {
-          display: flex;
-          flex-wrap: wrap;
-          gap: 8px;
-        }
-
-        .ticket-info-label {
-          font-size: 12px;
-          font-weight: 800;
-          letter-spacing: 0.04em;
-          text-transform: uppercase;
-          opacity: 0.72;
-          margin-bottom: 6px;
-        }
-
-        .summary-grid {
-          display: grid;
-          grid-template-columns: repeat(2, minmax(0, 1fr));
-          gap: 10px;
-        }
-
-        .summary-tile {
-          border: 1px solid rgba(255,255,255,0.08);
-          border-radius: 18px;
-          padding: 13px;
-          min-width: 0;
-          background: rgba(255,255,255,0.03);
-        }
-
-        .summary-tile.neon-green {
-          box-shadow: inset 0 0 0 1px rgba(93,255,141,0.06), 0 0 16px rgba(93,255,141,0.06);
-        }
-
-        .summary-tile.neon-blue {
-          box-shadow: inset 0 0 0 1px rgba(99,213,255,0.06), 0 0 16px rgba(99,213,255,0.05);
-        }
-
-        .summary-tile.neon-purple {
-          box-shadow: inset 0 0 0 1px rgba(178,109,255,0.06), 0 0 16px rgba(178,109,255,0.05);
-        }
-
-        .summary-value {
-          font-size: 22px;
-          font-weight: 900;
-          line-height: 1.02;
-          color: var(--text-strong, #f8fafc);
-          margin-top: 6px;
-          overflow-wrap: anywhere;
-          letter-spacing: -0.03em;
-        }
-
-        .info-grid {
-          display: grid;
-          grid-template-columns: repeat(2, minmax(0, 1fr));
-          gap: 10px;
-          min-width: 0;
-        }
-
-        .mini-card {
-          border: 1px solid rgba(255, 255, 255, 0.08);
-          background: rgba(255, 255, 255, 0.02);
-          border-radius: 16px;
-          padding: 12px;
-          min-width: 0;
-          overflow-wrap: anywhere;
-        }
-
-        .status-panel {
-          border-radius: 22px;
-          padding: 16px;
-          border: 1px solid rgba(255, 255, 255, 0.08);
-          background: rgba(255, 255, 255, 0.025);
-        }
-
-        .status-panel.low {
-          border-color: rgba(93,255,141,0.18);
-          background: rgba(93,255,141,0.08);
-          box-shadow: 0 0 18px rgba(93,255,141,0.08);
-        }
-
-        .status-panel.medium {
-          border-color: rgba(255,211,107,0.18);
-          background: rgba(255,211,107,0.08);
-          box-shadow: 0 0 18px rgba(255,211,107,0.06);
-        }
-
-        .status-panel.danger {
-          border-color: rgba(255,111,142,0.20);
-          background: rgba(255,111,142,0.08);
-          box-shadow: 0 0 18px rgba(255,111,142,0.06);
-        }
-
-        .status-title {
-          font-size: 20px;
-          font-weight: 900;
-          margin-bottom: 8px;
-          color: var(--text-strong, #f8fafc);
-          letter-spacing: -0.03em;
-        }
-
-        .account-header {
-          display: flex;
-          align-items: center;
-          gap: 14px;
-          min-width: 0;
-        }
-
-        .account-avatar {
-          width: 64px;
-          height: 64px;
-          min-width: 64px;
-          border-radius: 999px;
-          overflow: hidden;
-          border: 1px solid rgba(255, 255, 255, 0.12);
-          background: rgba(255, 255, 255, 0.04);
-          box-shadow: 0 0 18px rgba(99, 213, 255, 0.12);
-          display: grid;
-          place-items: center;
-        }
-
-        .account-avatar img {
-          width: 100%;
-          height: 100%;
-          object-fit: cover;
-          display: block;
-        }
-
-        .account-avatar-fallback {
-          width: 100%;
-          height: 100%;
-          display: grid;
-          place-items: center;
-          background: linear-gradient(135deg, #68f5bf 0%, #63d5ff 100%);
-          color: #09111f;
-          font-weight: 900;
-          font-size: 24px;
-          letter-spacing: -0.04em;
-        }
-
-        .account-header-copy {
-          min-width: 0;
-          flex: 1;
-        }
-
-        @media (max-width: 339px) {
-          .summary-grid,
-          .info-grid {
-            grid-template-columns: 1fr;
-          }
-        }
-
-        @media (min-width: 768px) {
-          .info-grid {
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-          }
-
-          .summary-grid {
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-          }
-        }
-
-        @media (min-width: 1024px) {
-          .desktop-tab-bar {
-            display: flex;
-          }
-
-          .summary-grid {
-            grid-template-columns: repeat(4, minmax(0, 1fr));
-          }
-
-          .user-dashboard-grid {
-            grid-template-columns: 1fr 1fr;
-            align-items: start;
-          }
-
-          .user-dashboard-grid :global(.card:first-child) {
-            grid-column: span 2;
-          }
-        }
-      `}</style>
-
-      <style jsx global>{`
-        .ticket-card-shell {
-          overflow: hidden;
-          transition:
-            border-color 0.16s ease,
-            background 0.16s ease,
-            box-shadow 0.16s ease;
-        }
-
-        .ticket-card-shell:hover {
-          border-color: rgba(99, 213, 255, 0.18);
-          background: rgba(99, 213, 255, 0.04);
-        }
-
-        .ticket-card-shell.expanded {
-          border-color: rgba(99, 213, 255, 0.22);
-          background: rgba(99, 213, 255, 0.06);
-          box-shadow: 0 0 0 1px rgba(99, 213, 255, 0.08) inset;
-        }
-
-        .ticket-card-button {
-          width: 100%;
-          display: block;
-          text-align: left;
-          cursor: pointer;
-          background: transparent !important;
-          border: 0 !important;
-          padding: 0 !important;
-          margin: 0 !important;
-          color: inherit !important;
-          font: inherit !important;
-          line-height: inherit !important;
-          appearance: none !important;
-          -webkit-appearance: none !important;
-          -moz-appearance: none !important;
-          border-radius: 0 !important;
-          box-shadow: none !important;
-          outline: none !important;
-          text-decoration: none !important;
-          min-height: 0;
-          max-width: 100%;
-          transition:
-            transform 0.16s ease,
-            opacity 0.16s ease;
-        }
-
-        .ticket-card-button,
-        .ticket-card-button * {
-          -webkit-tap-highlight-color: transparent;
-        }
-
-        .ticket-card-button:hover {
-          opacity: 0.98;
-        }
-
-        .ticket-card-button:active {
-          transform: scale(0.995);
-        }
-
-        .ticket-card-button:focus,
-        .ticket-card-button:focus-visible {
-          outline: none !important;
-          box-shadow: none !important;
-        }
-
-        .ticket-card-button::-moz-focus-inner {
-          border: 0;
-          padding: 0;
-        }
-
-        .action-grid {
-          display: flex;
-          gap: 10px;
-          flex-wrap: wrap;
-        }
-
-        .action-grid a.button,
-        .action-grid button.button {
-          text-decoration: none;
-        }
-      `}</style>
-    </>
+          <MemberTickets tickets={userTickets} history={showTickets} actions={ticket => (
+            <TicketActions ticket={ticket} initialData={initialData} onRefreshStatus={refreshTicketsNow}
+              onRequestReopen={() => handleRequestReopen(ticket)} onNotice={showTempNotice} />
+          )} />
+          {showTickets && (
+            <details onToggle={event => setActivityOpen(event.currentTarget.open)}>
+              <summary>Recent activity</summary>
+              {activityOpen && (account
+                ? <RecentActivitySection recentActivity={userRecentActivity} recentTickets={userTickets} />
+                : accountState)}
+            </details>
+          )}
+        </>
+      )}
+    </MemberShell>
   );
 }

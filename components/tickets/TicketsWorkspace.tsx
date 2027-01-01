@@ -1,27 +1,12 @@
 "use client";
 
-// Slice 8 — the Tickets workspace, rebuilt inside the revamp shell.
-//
-// Layout (owner-approved mockup, space dank-shield-dashboard-revamp-design):
-// desktop = filter chips + queue table beside the open ticket; phone =
-// stacked queue cards, tap a card to work the ticket full-screen, back to
-// the queue. The queue's shapes are the mockup's: chips All / Open /
-// Waiting on staff / Claimed (+ Mine, a legacy queue view kept so no
-// capability is lost), status tags Waiting = gold, Open = lime, Claimed =
-// ghost, and the mockup's empty-bucket sentence.
-//
-// "Waiting on staff" is a real bot signal, not decoration: an unclaimed
-// ticket whose SLA has lapsed (the queue payload's `overdue` flag).
-//
-// Every operation runs through the SAME API routes the legacy workspace
-// used — queue: GET /api/tickets/queue; claim: POST /api/tickets/[id]/claim;
-// detail: GET /api/tickets/[id] feeding the existing TicketDetailClient
-// (reply, claim/unclaim, transfer, notes, transcript, verification actions
-// all live in that component and its controls, unchanged).
+// Queue and chat share the desktop workspace. On small screens they
+// take turns, preserving the queue filters and the scroll position.
+// Waiting means the ticket is unclaimed and past its SLA.
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import TicketDetailClient from "@/components/TicketDetailClient";
+import TicketDetailPane from "./TicketDetailPane";
 
 type TicketRow = {
   id?: string | null;
@@ -51,6 +36,7 @@ type TicketRow = {
 };
 
 type QueuePayload = {
+  selectedGuildId?: string;
   ok?: boolean;
   queue?: TicketRow[];
   tickets?: TicketRow[];
@@ -135,59 +121,6 @@ function shortId(ticket: TicketRow): string {
   return `#${id.length > 10 ? `${id.slice(0, 10)}…` : id}`;
 }
 
-function TicketDetailPane({ ticketId }: { ticketId: string }) {
-  const [data, setData] = useState<Record<string, unknown> | null>(null);
-  const [error, setError] = useState("");
-  const [attempt, setAttempt] = useState(0);
-
-  useEffect(() => {
-    let cancelled = false;
-    setData(null);
-    setError("");
-    (async () => {
-      try {
-        const res = await fetch(`/api/tickets/${encodeURIComponent(ticketId)}`, {
-          method: "GET",
-          cache: "no-store",
-          headers: { accept: "application/json" },
-        });
-        const json = (await res.json().catch(() => null)) as Record<string, unknown> | null;
-        if (cancelled) return;
-        if (!res.ok || !json || json.ok === false) {
-          throw new Error(text(json?.error, "This ticket could not be loaded."));
-        }
-        setData(json);
-      } catch (err) {
-        if (!cancelled) setError(err instanceof Error ? err.message : "This ticket could not be loaded.");
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [ticketId, attempt]);
-
-  if (error) {
-    return (
-      <div className="ds-tix-state">
-        <strong>Ticket unavailable</strong>
-        <p>{error}</p>
-        <button type="button" className="ds-btn" onClick={() => setAttempt((n) => n + 1)}>
-          Retry
-        </button>
-      </div>
-    );
-  }
-  if (!data) {
-    return (
-      <div className="ds-tix-state" role="status">
-        <strong>Loading ticket…</strong>
-        <p>Pulling the thread, notes, and member context.</p>
-      </div>
-    );
-  }
-  return <TicketDetailClient key={ticketId} initialData={data as never} ticketId={ticketId} />;
-}
-
 export default function TicketsWorkspace({
   guildId,
   initialStaffId = "",
@@ -205,13 +138,13 @@ export default function TicketsWorkspace({
   const [search, setSearch] = useState("");
   const [selectedId, setSelectedId] = useState<string>("");
   const [claimingId, setClaimingId] = useState("");
-  const hydrated = useRef(false);
+  const queueScroll = useRef(0);
 
   const loadQueue = useCallback(async () => {
     setLoading(true);
     setError("");
     try {
-      const res = await fetch("/api/tickets/queue", {
+      const res = await fetch("/api/tickets/queue?view=list", {
         method: "GET",
         cache: "no-store",
         headers: { accept: "application/json" },
@@ -220,6 +153,7 @@ export default function TicketsWorkspace({
       if (!res.ok || !json || json.ok === false) {
         throw new Error(text(json?.error, "The ticket queue could not be loaded."));
       }
+      if (json.selectedGuildId !== guildId) throw new Error("Select this server again to open its queue.");
       const list = Array.isArray(json.queue) && json.queue.length ? json.queue : Array.isArray(json.tickets) ? json.tickets : [];
       setRows(list.filter(isActive));
       if (json.staff_id) setStaffId(text(json.staff_id));
@@ -228,7 +162,7 @@ export default function TicketsWorkspace({
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [guildId]);
 
   useEffect(() => {
     void loadQueue();
@@ -237,14 +171,16 @@ export default function TicketsWorkspace({
   // Deep link: ?t=<ticket id> opens that ticket (used by queue rows and
   // shareable links); the hash form is the pre-Slice-8 nav target.
   useEffect(() => {
-    if (hydrated.current) return;
-    hydrated.current = true;
-    const fromUrl = new URLSearchParams(window.location.search).get("t");
-    if (fromUrl) setSelectedId(fromUrl);
+    const sync = () => setSelectedId(new URLSearchParams(window.location.search).get("t") || "");
+    sync();
+    window.addEventListener("popstate", sync);
+    return () => window.removeEventListener("popstate", sync);
   }, []);
 
   const selectTicket = useCallback((id: string) => {
+    if (id) queueScroll.current = window.scrollY;
     setSelectedId(id);
+    requestAnimationFrame(() => window.scrollTo({ top: id ? 0 : queueScroll.current, behavior: "instant" }));
     setNotice("");
     const url = new URL(window.location.href);
     if (id) url.searchParams.set("t", id);
@@ -304,20 +240,16 @@ export default function TicketsWorkspace({
   const detailOpen = Boolean(selectedId);
 
   return (
-    <div className="ds-tix">
+    <div className={detailOpen ? "ds-tix viewing-ticket" : "ds-tix"}>
       <div className="ds-tix-head">
         <div className="ds-tix-head-main">
-          <div className="ds-mono">Community</div>
           <h1>Tickets</h1>
-          <p className="ds-tix-sub">
-            The strongest part of the old dashboard, kept — queue, categories, forms, and transcripts in one place.
-          </p>
         </div>
         <div className="ds-tix-head-actions">
-          <Link href={`${base}/categories`} className="ds-btn">
+          <Link prefetch={false} href={`${base}/categories`} className="ds-btn">
             Categories
           </Link>
-          <Link href={`${base}/forms`} className="ds-btn">
+          <Link prefetch={false} href={`${base}/forms`} className="ds-btn">
             Forms
           </Link>
           <button type="button" className="ds-btn" onClick={() => void loadQueue()} disabled={loading}>
@@ -384,14 +316,6 @@ export default function TicketsWorkspace({
             </div>
           ) : (
             <>
-              <div className="ds-tix-table-head" aria-hidden="true">
-                <span>Ticket</span>
-                <span>Member</span>
-                <span>Category</span>
-                <span>Waiting</span>
-                <span>Status</span>
-                <span />
-              </div>
               <div className="ds-tix-rows">
                 {visible.map((row) => {
                   const id = text(row.id);
@@ -402,54 +326,31 @@ export default function TicketsWorkspace({
                     <div
                       key={id}
                       className={`ds-tix-row${isSelected ? " selected" : ""}`}
-                      onClick={() => selectTicket(id)}
                     >
                       <div className="ds-tix-cell-main">
                         <span className="ds-tix-id">{shortId(row)}</span>
-                        <span className="ds-tix-title">{ticketTitle(row)}</span>
+                        <span className="ds-tix-priority">{categoryName(row)}</span>
                         {text(row.priority) && text(row.priority) !== "medium" ? (
                           <span className="ds-tix-priority">{text(row.priority)} priority</span>
                         ) : null}
                       </div>
-                      <div className="ds-tix-cell-member">{memberName(row)}</div>
-                      <div className="ds-tix-cell-cat">
-                        <span className="ds-tag">{categoryName(row)}</span>
-                      </div>
-                      <div className="ds-tix-cell-wait">{waitLabel(row)}</div>
                       <div className="ds-tix-cell-status">
                         {bucket === "waiting" ? (
                           <span className="ds-tag warn">Waiting {waitLabel(row)}</span>
                         ) : bucket === "open" ? (
-                          <span className="ds-tag on">Open</span>
+                          <span className="ds-tag on">Open · {waitLabel(row)}</span>
                         ) : (
                           <span className="ds-tag">Claimed{claimedByName(row) ? ` · ${claimedByName(row)}` : ""}</span>
                         )}
                       </div>
-                      <div className="ds-tix-cell-line">
-                        {memberName(row)} — {ticketTitle(row)}
-                      </div>
+                      <button type="button" className="ds-tix-cell-line" onClick={() => selectTicket(id)}>
+                        <strong>{memberName(row)}</strong> · {ticketTitle(row)}
+                      </button>
                       <div className="ds-tix-cell-action">
-                        {claimed ? (
-                          <button
-                            type="button"
-                            className="ds-btn small"
-                            onClick={(event) => {
-                              event.stopPropagation();
-                              selectTicket(id);
-                            }}
-                          >
-                            Open thread
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            className="ds-btn small primary"
-                            disabled={claimingId === id}
-                            onClick={(event) => {
-                              event.stopPropagation();
-                              void claimAndOpen(row);
-                            }}
-                          >
+                        <button type="button" className="ds-btn small" onClick={() => selectTicket(id)}>View</button>
+                        {!claimed && (
+                          <button type="button" className="ds-btn small primary" disabled={Boolean(claimingId)}
+                            onClick={() => void claimAndOpen(row)}>
                             {claimingId === id ? "Claiming…" : "Claim & open"}
                           </button>
                         )}
@@ -460,10 +361,6 @@ export default function TicketsWorkspace({
               </div>
             </>
           )}
-          <p className="ds-tix-foot">
-            Claiming a ticket assigns it to you and opens the thread. Closing asks for a reason and saves the
-            transcript automatically.
-          </p>
         </section>
 
         <section className="ds-tix-detail" aria-label="Open ticket">
@@ -473,21 +370,16 @@ export default function TicketsWorkspace({
                 <button type="button" className="ds-btn small" onClick={() => selectTicket("")}>
                   ← Back to queue
                 </button>
-                <span className="ds-tix-backbar-id">{selected ? shortId(selected) : `#${selectedId}`}</span>
-                <Link href={`/tickets/${encodeURIComponent(selectedId)}`} className="ds-btn small">
+                <span className="ds-tix-backbar-id">{selected ? shortId(selected) : shortId({ id: selectedId })}</span>
+                <Link prefetch={false} href={`/tickets/${encodeURIComponent(selectedId)}`} className="ds-btn small">
                   Full page
                 </Link>
               </div>
-              <TicketDetailPane ticketId={selectedId} />
+              <TicketDetailPane key={selectedId} ticketId={selectedId} guildId={guildId} />
             </>
           ) : (
             <div className="ds-tix-state ds-tix-state-idle">
-              <strong>Pick a ticket to work it</strong>
-              <p>
-                The thread, member context, internal notes, and staff actions open here — claim, reply, transfer,
-                close with transcript, and verification actions, all through the same routes the old workspace
-                used.
-              </p>
+              <strong>Choose a ticket to read and reply.</strong>
             </div>
           )}
         </section>

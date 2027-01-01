@@ -16,13 +16,10 @@ FILES = {
         "hashchange",
         "popstate",
     ],
-    # Slice 10: SetupLaunchChecklist was deleted with zero live importers
-    # (the anchor-tab home it served was replaced by real pages in Slices
-    # 1/7/8), so its guard entry is retired with it. The DeepLinkBridge and
-    # layout guards below stay — both are still live.
-    "app/layout.js": [
-        "DashboardDeepLinkBridge",
-        "React.createElement(DashboardDeepLinkBridge, null)",
+    "components/UserDashboardClient.js": ["useDashboardTab(setActiveTab)"],
+    "components/tickets/TicketsWorkspace.tsx": [
+        'new URLSearchParams(window.location.search).get("t")',
+        'url.searchParams.set("t", id)',
     ],
 }
 
@@ -34,6 +31,9 @@ def main() -> int:
             print(f"missing {rel}", file=sys.stderr)
             return 1
         text = path.read_text(encoding="utf-8")
+        if "DashboardDeepLinkBridge" in rel and "document.querySelectorAll" in text:
+            print("Deep links must not scan the whole page for buttons", file=sys.stderr)
+            return 1
         for snippet in snippets:
             if snippet not in text:
                 print(f"{rel} missing {snippet}", file=sys.stderr)

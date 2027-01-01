@@ -1219,7 +1219,7 @@ tbody tr:hover {
     flex-wrap: wrap;
   }
 
-  h1 {
+  h1:not(.ds-ticket-subject h1, .ds-support-body h1) {
     font-size: 28px !important;
     line-height: 1.05;
   }

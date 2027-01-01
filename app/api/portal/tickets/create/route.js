@@ -1,3 +1,4 @@
+import { ACTIVE_TICKET_STATUSES } from "@/lib/memberTickets";
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth-server";
 import { getSelectedGuildId } from "@/lib/guild-selection";
@@ -87,7 +88,7 @@ export async function POST(req) {
       .select("*")
       .eq("guild_id", guildId)
       .eq("user_id", userId)
-      .in("status", ["open", "claimed"])
+      .in("status", ACTIVE_TICKET_STATUSES)
       .order("updated_at", { ascending: false })
       .limit(1)
       .maybeSingle();

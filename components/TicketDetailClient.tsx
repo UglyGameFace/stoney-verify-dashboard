@@ -1,19 +1,20 @@
 "use client";
 
-import Link from "next/link";
+import dynamic from "next/dynamic";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { getBrowserSupabase } from "@/lib/supabase-browser";
 import TicketMessageList from "@/components/TicketMessageList";
 import TicketReplyBox from "@/components/TicketReplyBox";
-import TicketControls from "@/components/dashboard/TicketControls";
-import TicketVerificationActions from "@/components/TicketVerificationActions";
-import TicketTimelinePanel from "@/components/TicketTimelinePanel";
-import TicketNotesPanel from "@/components/TicketNotesPanel";
-import TicketMemberContextPanel from "@/components/TicketMemberContextPanel";
+const TicketControls = dynamic(() => import("@/components/dashboard/TicketControls"));
+const TicketVerificationActions = dynamic(() => import("@/components/TicketVerificationActions"));
+const TicketTimelinePanel = dynamic(() => import("@/components/TicketTimelinePanel"));
+const TicketNotesPanel = dynamic(() => import("@/components/TicketNotesPanel"));
+const TicketMemberContextPanel = dynamic(() => import("@/components/TicketMemberContextPanel"));
 
 type Dict = Record<string, any>;
 
 type TicketApiResponse = {
+  selectedGuildId?: string;
   ok?: boolean;
   error?: string;
   ticket?: Dict | null;
@@ -60,15 +61,18 @@ type IdentityBubbleProps = {
   member: Dict;
 };
 
-type WorkspacePillProps = {
-  label: string;
-  tone?: "neutral" | "good" | "warn" | "danger" | "info";
+const detailSections = {
+  "workspace-summary": "Summary",
+  "member-context": "Member",
+  "verification-context": "Verification history",
+  "alt-risk": "Risk checks",
+  "category-routing": "Category routing",
+  "ticket-snapshot": "Ticket details",
+  timeline: "Timeline",
+  transcripts: "Transcripts",
 };
-
-type QuickJumpItem = {
-  href: string;
-  label: string;
-};
+type DetailSection = keyof typeof detailSections;
+type TicketView = "conversation" | "actions" | "notes" | "details";
 
 function safeText(value: unknown, fallback = "—"): string {
   const text = String(value ?? "").trim();
@@ -418,21 +422,6 @@ function transcriptExportUrl(
   return `/api/tickets/${encoded}/transcript?format=${format}`;
 }
 
-function WorkspacePill({ label, tone = "neutral" }: WorkspacePillProps) {
-  const toneClass =
-    tone === "good"
-      ? "good"
-      : tone === "warn"
-        ? "warn"
-        : tone === "danger"
-          ? "danger"
-          : tone === "info"
-            ? "info"
-            : "neutral";
-
-  return <span className={`workspace-pill ${toneClass}`}>{label}</span>;
-}
-
 function MetaCard({ label, value, full = false }: MetaCardProps) {
   return (
     <div className={`ticket-meta-card ${full ? "full" : ""}`}>
@@ -488,12 +477,12 @@ function IdentityBubble({ ticket, member }: IdentityBubbleProps) {
         alt={getOwnerName(ticket, member)}
         onError={() => setFailed(true)}
         style={{
-          width: 72,
-          height: 72,
-          minWidth: 72,
-          minHeight: 72,
-          maxWidth: 72,
-          maxHeight: 72,
+          width: 40,
+          height: 40,
+          minWidth: 40,
+          minHeight: 40,
+          maxWidth: 40,
+          maxHeight: 40,
           aspectRatio: "1 / 1",
           borderRadius: "999px",
           objectFit: "cover",
@@ -512,12 +501,12 @@ function IdentityBubble({ ticket, member }: IdentityBubbleProps) {
     <div
       aria-hidden="true"
       style={{
-        width: 72,
-        height: 72,
-        minWidth: 72,
-        minHeight: 72,
-        maxWidth: 72,
-        maxHeight: 72,
+        width: 40,
+        height: 40,
+        minWidth: 40,
+        minHeight: 40,
+        maxWidth: 40,
+        maxHeight: 40,
         borderRadius: "999px",
         display: "grid",
         placeItems: "center",
@@ -538,6 +527,32 @@ export default function TicketDetailClient({
   initialData,
   ticketId,
 }: TicketDetailClientProps) {
+  const [view, setView] = useState<TicketView>("conversation");
+  const [section, setSection] = useState<DetailSection>("workspace-summary");
+  const [visited, setVisited] = useState({ actions: false, notes: false });
+
+  function showView(next: TicketView) {
+    setView(next);
+    if (next === "actions" || next === "notes") {
+      setVisited(previous => ({ ...previous, [next]: true }));
+    }
+  }
+
+  useEffect(() => {
+    const sync = () => {
+      const hash = window.location.hash.slice(1);
+      if (Object.prototype.hasOwnProperty.call(detailSections, hash)) {
+        setSection(hash as DetailSection);
+        showView("details");
+      } else if (hash === "notes" || hash === "conversation" || hash === "actions") {
+        showView(hash);
+      }
+    };
+    sync();
+    window.addEventListener("hashchange", sync);
+    return () => window.removeEventListener("hashchange", sync);
+  }, []);
+
   const [data, setData] = useState<TicketApiResponse>(initialData);
   const [error, setError] = useState<string>("");
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
@@ -547,7 +562,7 @@ export default function TicketDetailClient({
     setError("");
 
     try {
-      const res = await fetch(`/api/tickets/${ticketId}`, {
+      const res = await fetch(`/api/tickets/${encodeURIComponent(ticketId)}`, {
         cache: "no-store",
         headers: {
           "Cache-Control": "no-store",
@@ -560,6 +575,9 @@ export default function TicketDetailClient({
         throw new Error(json.error || "Failed to refresh ticket.");
       }
 
+      if (json.selectedGuildId !== initialData.selectedGuildId) {
+        throw new Error("The selected server changed. Reopen the ticket from its queue.");
+      }
       setData(json);
     } catch (err: unknown) {
       setError(getErrorMessage(err, "Failed to refresh ticket."));
@@ -579,8 +597,11 @@ export default function TicketDetailClient({
     let supabase: any;
     let channel: any;
 
-    async function handleRealtimeChange() {
-      await refresh({ silent: true });
+    // A single reply may update both the ticket and its message rows.
+    let timer: number;
+    function handleRealtimeChange() {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => void refresh({ silent: true }), 250);
     }
 
     try {
@@ -615,11 +636,12 @@ export default function TicketDetailClient({
         )
         .subscribe();
     } catch (err: unknown) {
-      setError(getErrorMessage(err, "Realtime initialization failed."));
+      setError("Live updates unavailable. Use Refresh for new messages.");
       return;
     }
 
     return () => {
+      window.clearTimeout(timer);
       if (supabase && channel) {
         void supabase.removeChannel(channel);
       }
@@ -653,7 +675,6 @@ export default function TicketDetailClient({
 
   const ownerName = getOwnerName(ticket, member);
   const verificationLabel = getVerificationLabel(ticket, workspace);
-  const riskLabel = getRiskLabel(ticket, workspace);
   const altRiskLabel = getAltRiskLabel(ticket, member, latestJoin);
   const altRiskLevel = getAltRiskLevel(ticket, member, latestJoin);
   const altRiskScore = getAltRiskScore(ticket, member, latestJoin);
@@ -808,225 +829,84 @@ export default function TicketDetailClient({
   const isManualCategory = Boolean(ticket?.category_override);
   const matchScoreLabel = formatScore(ticket?.matched_category_score);
 
-  const quickJumps: QuickJumpItem[] = [
-    { href: "#workspace-summary", label: "Summary" },
-    { href: "#category-routing", label: "Routing" },
-    { href: "#member-context", label: "Member" },
-    { href: "#verification-context", label: "Verification" },
-    { href: "#alt-risk", label: "Alt Risk" },
-    { href: "#ticket-snapshot", label: "Snapshot" },
-    { href: "#notes", label: "Notes" },
-    { href: "#timeline", label: "Timeline" },
-    { href: "#conversation", label: "Conversation" },
+  const views: [TicketView, string][] = [
+    ["conversation", "Chat"],
+    ["actions", "Actions"],
+    ["notes", notes.length ? `Notes (${notes.length})` : "Notes"],
+    ["details", "Details"],
   ];
 
   return (
-    <>
-      {error ? (
-        <div className="error-banner" style={{ marginBottom: 18 }}>
-          {error}
+    <div className="ds-ticket">
+      <div className="ds-ticket-head">
+        <IdentityBubble ticket={ticket} member={member} />
+        <div className="ds-ticket-subject">
+          <h1 title={ticket.title}>{ticket.title || "Ticket"}</h1>
+          <div>{ownerName} · {finalCategoryLabel} · {status}</div>
         </div>
-      ) : null}
-
-      <div className="card ticket-hero-card" style={{ marginBottom: 18 }}>
-        <div className="ticket-hero-top">
-          <div className="ticket-hero-owner">
-            <IdentityBubble ticket={ticket} member={member} />
-
-            <div className="ticket-hero-copy">
-              <div className="muted" style={{ marginBottom: 6 }}>
-                Ticket Detail
-              </div>
-
-              <h1 className="ticket-hero-title">{ticket.title || "Ticket"}</h1>
-
-              <div className="muted ticket-hero-subtitle">
-                <span>{ownerName}</span>
-                <span>•</span>
-                <span>{finalCategoryLabel}</span>
-              </div>
-            </div>
-          </div>
-
-          <div className="ticket-hero-badges">
-            <span className={badgeClass(status)}>{status}</span>
-            <span className={badgeClass(priority)}>{priority}</span>
-            <span className={badgeClass(verificationLabel)}>
-              {verificationLabel}
-            </span>
-            <span className={badgeClass(riskLabel.toLowerCase())}>
-              {riskLabel}
-            </span>
-            <span className={badgeClass(altRiskLabel.toLowerCase())}>
-              {altRiskLabel}
-            </span>
-            {ticket?.overdue ? <span className="badge danger">Overdue</span> : null}
-            {isManualCategory ? (
-              <span className="badge medium">Manual Category</span>
-            ) : (
-              <span className="badge claimed">Auto Category</span>
-            )}
-          </div>
-        </div>
-
-        <div className="ticket-hero-toolbar">
-          <div className="muted ticket-hero-helper">
-            This view is built for fast staff decisions: member context,
-            verification history, SLA pressure, note continuity, category control,
-            full reply flow, and alt / bot detection in one place.
-          </div>
-
-          <div
-            className="row"
-            style={{ gap: 10, flexWrap: "wrap", alignItems: "center" }}
-          >
-            <Link
-              className="button ghost"
-              href="/"
-              style={{ width: "auto", minWidth: 170 }}
-            >
-              Back to Dashboard
-            </Link>
-
-            <button
-              className="button ghost"
-              type="button"
-              onClick={() => void refresh()}
-              disabled={isRefreshing}
-              style={{ width: "auto", minWidth: 110 }}
-            >
-              {isRefreshing ? "Refreshing..." : "Refresh"}
-            </button>
-
-            <a
-              className="button primary"
-              href={transcriptExportUrl(String(ticket.id || ticketId), "html")}
-              target="_blank"
-              rel="noreferrer"
-              style={{ width: "auto", minWidth: 170 }}
-            >
-              Export Transcript
-            </a>
-          </div>
-        </div>
-
-        <div className="ticket-workspace-pills">
-          <WorkspacePill
-            label={`Status: ${safeText(ticket?.status, "unknown")}`}
-            tone={
-              status === "deleted"
-                ? "danger"
-                : status === "closed"
-                  ? "warn"
-                  : status === "claimed"
-                    ? "good"
-                    : "info"
-            }
-          />
-          <WorkspacePill
-            label={`SLA: ${getSlaLabel(ticket)}`}
-            tone={ticket?.overdue ? "danger" : "info"}
-          />
-          <WorkspacePill
-            label={`Category: ${finalCategoryLabel}`}
-            tone="info"
-          />
-          <WorkspacePill
-            label={`Routing: ${isManualCategory ? "Manual" : "Automatic"}`}
-            tone={isManualCategory ? "warn" : "good"}
-          />
-          <WorkspacePill
-            label={`Match Score: ${matchScoreLabel}`}
-            tone="neutral"
-          />
-          <WorkspacePill
-            label={`Messages: ${Number(counts?.messages || messages.length || 0)}`}
-            tone="neutral"
-          />
-          <WorkspacePill
-            label={`Notes: ${Number(counts?.notes || notes.length || 0)}`}
-            tone="neutral"
-          />
-          <WorkspacePill
-            label={`Flags: ${Number(counts?.flags || 0)}`}
-            tone={Number(counts?.flags || 0) > 0 ? "warn" : "good"}
-          />
-          <WorkspacePill
-            label={`Warns: ${Number(counts?.warns || warns.length || 0)}`}
-            tone={Number(counts?.warns || warns.length || 0) > 0 ? "warn" : "good"}
-          />
-          <WorkspacePill
-            label={`VC: ${Number(counts?.vcSessions || vcSessions.length || 0)}`}
-            tone="info"
-          />
-          <WorkspacePill
-            label={`Alt Risk: ${altRiskScore}/100`}
-            tone={
-              altRiskLevel === "critical" || altRiskLevel === "high"
-                ? "danger"
-                : altRiskLevel === "medium"
-                  ? "warn"
-                  : "good"
-            }
-          />
-        </div>
-
-        <div className="ticket-hero-link-row">
-          <a
-            className="button ghost"
-            href={transcriptExportUrl(String(ticket.id || ticketId), "html")}
-            target="_blank"
-            rel="noreferrer"
-            style={{ width: "auto" }}
-          >
-            HTML
-          </a>
-          <a
-            className="button ghost"
-            href={transcriptExportUrl(String(ticket.id || ticketId), "txt")}
-            target="_blank"
-            rel="noreferrer"
-            style={{ width: "auto" }}
-          >
-            TXT
-          </a>
-          <a
-            className="button ghost"
-            href={transcriptExportUrl(String(ticket.id || ticketId), "json")}
-            target="_blank"
-            rel="noreferrer"
-            style={{ width: "auto" }}
-          >
-            JSON
-          </a>
-          {ticket?.transcript_url ? (
-            <a
-              className="button ghost"
-              href={transcriptUrl}
-              target="_blank"
-              rel="noreferrer"
-              style={{ width: "auto" }}
-            >
-              Stored Transcript
-            </a>
-          ) : null}
-        </div>
+        <button className="ds-btn small" type="button" onClick={() => void refresh()} disabled={isRefreshing}>
+          {isRefreshing ? "Updating…" : "Refresh"}
+        </button>
       </div>
-
-      <div className="ticket-jump-strip">
-        {quickJumps.map((item) => (
-          <a key={item.href} href={item.href} className="ticket-jump-chip">
-            {item.label}
-          </a>
+      {(ticket.overdue || ["urgent", "high"].includes(priority) || ["high", "critical"].includes(altRiskLevel)) && (
+        <div className="ds-ticket-flags">
+          {ticket.overdue && <span className="ds-tag warn">Overdue</span>}
+          {["urgent", "high"].includes(priority) && <span className="ds-tag warn">{priority} priority</span>}
+          {["high", "critical"].includes(altRiskLevel) && <span className="ds-tag bad">{altRiskLabel}</span>}
+        </div>
+      )}
+      <div className="ds-ticket-nav" role="group" aria-label="Ticket views">
+        {views.map(([key, label]) => (
+          <button className="ds-btn" key={key} type="button" aria-pressed={view === key} onClick={() => showView(key)}>
+            {label}
+          </button>
         ))}
       </div>
+      {error && <div role="alert">{error}</div>}
 
-      <div className="ticket-shell">
-        <div className="space">
+      {/* Keep drafts in place when staff look up a note or a member. */}
+      <div hidden={view !== "conversation"} id="conversation">
+        <TicketMessageList messages={messages} initialMessage={ticket.initial_message} />
+        {status === "deleted" || status === "closed" ? (
+          <p>{status === "closed" ? "Reopen this ticket in Actions to reply." : "This ticket was deleted."}</p>
+        ) : <TicketReplyBox ticketId={ticketId} onPosted={refresh} />}
+      </div>
+
+      {visited.actions && (
+        <div hidden={view !== "actions"}>
+          <details className="ds-verification-actions">
+            <summary>Verification actions</summary>
+            <TicketVerificationActions ticket={ticket} currentStaffId={currentStaffId || null} onChanged={refresh} />
+          </details>
+          <TicketControls ticket={ticket} currentStaffId={currentStaffId || null} onChanged={refresh} />
+        </div>
+      )}
+      {visited.notes && (
+        <div hidden={view !== "notes"} id="notes">
+          <TicketNotesPanel ticketId={ticketId} notes={notes} onSaved={refresh} />
+        </div>
+      )}
+      {view === "details" && (
+        <div className="ds-ticket-detail">
+          <select aria-label="Show ticket details" value={section} onChange={event => setSection(event.target.value as DetailSection)}>
+            {Object.entries(detailSections).map(([key, label]) => <option value={key} key={key}>{label}</option>)}
+          </select>
+          {section === "transcripts" && (
+            <div className="ds-ticket-flags">
+              {(["html", "txt", "json"] as const).map(format => (
+                <a key={format} className="ds-btn" href={transcriptExportUrl(String(ticket.id || ticketId), format)}
+                  target="_blank" rel="noreferrer">Export {format.toUpperCase()}</a>
+              ))}
+              {ticket.transcript_url && <a className="ds-btn" href={transcriptUrl} target="_blank" rel="noreferrer">Stored transcript</a>}
+            </div>
+          )}
+          {section === "timeline" && (
+            <TicketTimelinePanel items={timeline} title="Timeline" subtitle="Ticket and member activity" />
+          )}
+          {section === "workspace-summary" && (
           <SectionCard
             id="workspace-summary"
             title="Workspace Summary"
-            subtitle="The pieces that matter most before staff takes action."
             right={
               <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
                 <span className={badgeClass(getVerificationLabel(ticket, workspace))}>
@@ -1106,7 +986,8 @@ export default function TicketDetailClient({
               )}
             </div>
           </SectionCard>
-
+          )}
+          {section === "category-routing" && (
           <SectionCard
             id="category-routing"
             title="Category Routing"
@@ -1162,7 +1043,8 @@ export default function TicketDetailClient({
               )}
             </div>
           </SectionCard>
-
+          )}
+          {section === "member-context" && (
           <div id="member-context">
             <TicketMemberContextPanel
               ticket={ticket}
@@ -1173,7 +1055,8 @@ export default function TicketDetailClient({
               memberEvents={memberEvents}
             />
           </div>
-
+          )}
+          {section === "verification-context" && (
           <SectionCard
             id="verification-context"
             title="Verification Context"
@@ -1323,7 +1206,8 @@ export default function TicketDetailClient({
               </div>
             ) : null}
           </SectionCard>
-
+          )}
+          {section === "alt-risk" && (
           <SectionCard
             id="alt-risk"
             title="Alt / Bot Detection"
@@ -1487,7 +1371,8 @@ export default function TicketDetailClient({
               </div>
             ) : null}
           </SectionCard>
-
+          )}
+          {section === "ticket-snapshot" && (
           <SectionCard
             id="ticket-snapshot"
             title="Ticket Snapshot"
@@ -1535,245 +1420,10 @@ export default function TicketDetailClient({
               />
             </div>
           </SectionCard>
-
-          <TicketControls
-            ticket={ticket}
-            currentStaffId={currentStaffId || null}
-            onChanged={refresh}
-          />
-
-          <TicketVerificationActions
-            ticket={ticket}
-            currentStaffId={currentStaffId || null}
-            onChanged={refresh}
-          />
-
-          <div id="notes">
-            <TicketNotesPanel
-              ticketId={ticketId}
-              notes={notes}
-              onSaved={refresh}
-            />
-          </div>
-
-          <div id="timeline">
-            <TicketTimelinePanel
-              items={timeline}
-              title="Timeline"
-              subtitle="A stitched view of ticket, verification, note, and member activity."
-            />
-          </div>
+          )}
         </div>
-
-        <div className="space" id="conversation">
-          <SectionCard
-            title="Conversation"
-            subtitle="Live ticket messages and staff replies."
-            right={
-              <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
-                <WorkspacePill
-                  label={`${Number(counts?.messages || messages.length || 0)} messages`}
-                  tone="info"
-                />
-                <WorkspacePill
-                  label={`${Number(counts?.notes || notes.length || 0)} notes`}
-                  tone="neutral"
-                />
-              </div>
-            }
-          >
-            <TicketMessageList messages={messages} />
-          </SectionCard>
-
-          <TicketReplyBox ticketId={ticketId} onPosted={refresh} />
-        </div>
-      </div>
-
+      )}
       <style jsx>{`
-        .ticket-hero-card {
-          background:
-            radial-gradient(circle at top right, rgba(93,255,141,0.08), transparent 28%),
-            radial-gradient(circle at bottom left, rgba(99,213,255,0.06), transparent 24%),
-            linear-gradient(180deg, rgba(255,255,255,0.045), rgba(255,255,255,0.015)),
-            linear-gradient(180deg, rgba(14, 25, 35, 0.98), rgba(7, 13, 21, 0.98));
-          overflow: hidden;
-        }
-
-        .ticket-hero-top {
-          display: grid;
-          grid-template-columns: minmax(0, 1fr) auto;
-          gap: 16px;
-          align-items: start;
-          margin-bottom: 14px;
-        }
-
-        .ticket-hero-owner {
-          display: flex;
-          align-items: center;
-          gap: 14px;
-          min-width: 0;
-        }
-
-        .ticket-hero-copy {
-          min-width: 0;
-          flex: 1;
-        }
-
-        .ticket-hero-title {
-          margin: 0;
-          font-size: clamp(28px, 5vw, 46px);
-          line-height: 0.96;
-          letter-spacing: -0.05em;
-          overflow-wrap: anywhere;
-          word-break: break-word;
-        }
-
-        .ticket-hero-subtitle {
-          margin-top: 10px;
-          display: flex;
-          gap: 8px;
-          flex-wrap: wrap;
-          overflow-wrap: anywhere;
-          word-break: break-word;
-        }
-
-        .ticket-hero-badges {
-          display: flex;
-          gap: 8px;
-          flex-wrap: wrap;
-          align-items: center;
-          justify-content: flex-end;
-          max-width: 100%;
-        }
-
-        .ticket-hero-toolbar {
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          gap: 14px;
-          flex-wrap: wrap;
-        }
-
-        .ticket-hero-helper {
-          min-width: 0;
-          flex: 1;
-          line-height: 1.55;
-        }
-
-        .ticket-workspace-pills {
-          margin-top: 14px;
-          display: flex;
-          gap: 8px;
-          flex-wrap: wrap;
-          align-items: center;
-        }
-
-        .workspace-pill {
-          display: inline-flex;
-          align-items: center;
-          min-height: 30px;
-          padding: 6px 10px;
-          border-radius: 999px;
-          font-size: 12px;
-          font-weight: 700;
-          color: #f8fafc;
-          border: 1px solid rgba(255,255,255,0.08);
-          background: rgba(255,255,255,0.04);
-        }
-
-        .workspace-pill.good {
-          border-color: rgba(93,255,141,0.24);
-          background: rgba(93,255,141,0.08);
-        }
-
-        .workspace-pill.warn {
-          border-color: rgba(251,191,36,0.22);
-          background: rgba(251,191,36,0.08);
-        }
-
-        .workspace-pill.danger {
-          border-color: rgba(248,113,113,0.22);
-          background: rgba(248,113,113,0.08);
-        }
-
-        .workspace-pill.info {
-          border-color: rgba(99,213,255,0.22);
-          background: rgba(99,213,255,0.08);
-        }
-
-        .ticket-hero-link-row {
-          margin-top: 14px;
-          display: flex;
-          gap: 10px;
-          flex-wrap: wrap;
-          align-items: center;
-        }
-
-        .ticket-jump-strip {
-          position: sticky;
-          top: 10px;
-          z-index: 8;
-          display: flex;
-          gap: 8px;
-          flex-wrap: wrap;
-          margin-bottom: 18px;
-          padding: 10px;
-          border: 1px solid rgba(255,255,255,0.08);
-          border-radius: 16px;
-          background: rgba(9, 16, 24, 0.92);
-          backdrop-filter: blur(10px);
-        }
-
-        .ticket-jump-chip {
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          min-height: 34px;
-          padding: 8px 12px;
-          border-radius: 999px;
-          text-decoration: none;
-          font-size: 12px;
-          font-weight: 800;
-          color: #f8fafc;
-          border: 1px solid rgba(255,255,255,0.08);
-          background: rgba(255,255,255,0.04);
-          white-space: nowrap;
-        }
-
-        .ticket-jump-chip:hover {
-          border-color: rgba(99,213,255,0.22);
-          background: rgba(99,213,255,0.08);
-        }
-
-        .ticket-meta-card {
-          display: grid;
-          gap: 4px;
-          padding: 12px;
-          border-radius: 16px;
-          border: 1px solid rgba(255,255,255,0.06);
-          background:
-            radial-gradient(circle at top right, rgba(255,255,255,0.04), transparent 42%),
-            rgba(255,255,255,0.02);
-          min-width: 0;
-        }
-
-        .ticket-meta-card.full {
-          grid-column: 1 / -1;
-        }
-
-        .ticket-meta-label {
-          font-size: 11px;
-          text-transform: uppercase;
-          letter-spacing: 0.08em;
-          color: var(--muted, #9fb0c3);
-        }
-
-        .ticket-meta-value {
-          overflow-wrap: anywhere;
-          white-space: pre-wrap;
-          color: var(--text, #dbe4ee);
-        }
-
         .ticket-detail-section {
           margin-top: 16px;
           padding-top: 16px;
@@ -1814,39 +1464,7 @@ export default function TicketDetailClient({
             rgba(248,113,113,0.05);
         }
 
-        @media (max-width: 900px) {
-          .ticket-jump-strip {
-            top: 6px;
-          }
-        }
-
-        @media (max-width: 640px) {
-          .ticket-hero-top {
-            grid-template-columns: 1fr;
-          }
-
-          .ticket-hero-owner {
-            align-items: flex-start;
-          }
-
-          .ticket-hero-badges {
-            justify-content: flex-start;
-          }
-
-          .ticket-hero-toolbar,
-          .ticket-hero-link-row {
-            display: grid;
-            grid-template-columns: 1fr;
-          }
-
-          .ticket-hero-link-row :global(.button),
-          .ticket-hero-toolbar :global(.button),
-          .ticket-hero-link-row a {
-            width: 100%;
-            text-align: center;
-          }
-        }
       `}</style>
-    </>
+    </div>
   );
 }

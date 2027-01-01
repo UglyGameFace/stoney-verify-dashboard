@@ -21,9 +21,10 @@ READABILITY = ROOT / "app" / "readability.css"
 COMMAND_CENTER_CSS = ROOT / "app" / "command-center-v2.css"
 TABLET_LANDSCAPE_CSS = ROOT / "app" / "tablet-landscape-fix.css"
 LANDSCAPE_AUTH_RESCUE_CSS = ROOT / "app" / "landscape-auth-rescue.css"
-SIDEBAR = ROOT / "components" / "Sidebar.tsx"
-SETUP_SHELL = ROOT / "components" / "dashboard" / "SetupWorkspaceShell.tsx"
-SETUP_CHECKLIST = ROOT / "components" / "dashboard" / "SetupLaunchChecklist.tsx"
+SHELL = ROOT / "components/shell/AppShell.tsx"
+SETTINGS = ROOT / "app/dashboard/[guildId]/settings/page.tsx"
+FORMS = ROOT / "app/dashboard/[guildId]/forms/page.tsx"
+DASHBOARD_CSS = ROOT / "app/ds.css"
 STANDARD = ROOT / "docs" / "DASHBOARD_COMMAND_CENTER_V2.md"
 
 REQUIRED_STANDARD_MARKERS = [
@@ -76,19 +77,19 @@ REQUIRED_SERVERS_API_MARKERS = [
     "Discord temporarily rejected the live server list",
 ]
 
-REQUIRED_SIDEBAR_MARKERS = [
-    "Command Center",
-    "Setup Flow",
-    "Change Server",
-    "Choose Server",
-    "min-height: 48px",
+REQUIRED_SHELL_MARKERS = [
+    "ds-tabbar",
+    "Change server",
+    "Choose a server",
+    "Dashboard navigation",
+    "/api/dashboard/summary",
 ]
 
 REQUIRED_SETUP_MARKERS = [
-    "Forms / Direct Flow",
-    "severity: \"recommended\"",
-    "Direct flow or smart defaults available",
-    "Forms are optional",
+    "Setup state",
+    "Smart defaults work automatically",
+    "custom questions override them per category",
+    "Ticket forms are staff-only",
 ]
 
 FORBIDDEN_SETUP_PATTERNS = [
@@ -128,9 +129,8 @@ def main() -> int:
     command_center_css = read(COMMAND_CENTER_CSS)
     tablet_landscape_css = read(TABLET_LANDSCAPE_CSS)
     landscape_auth_rescue_css = read(LANDSCAPE_AUTH_RESCUE_CSS)
-    sidebar = read(SIDEBAR)
-    setup_shell = read(SETUP_SHELL)
-    setup_checklist = read(SETUP_CHECKLIST)
+    shell = read(SHELL)
+    setup_text = read(SETTINGS) + "\n" + read(FORMS)
     standard = read(STANDARD)
 
     for path in (
@@ -142,9 +142,10 @@ def main() -> int:
         COMMAND_CENTER_CSS,
         TABLET_LANDSCAPE_CSS,
         LANDSCAPE_AUTH_RESCUE_CSS,
-        SIDEBAR,
-        SETUP_SHELL,
-        SETUP_CHECKLIST,
+        SHELL,
+        SETTINGS,
+        FORMS,
+        DASHBOARD_CSS,
         STANDARD,
     ):
         if not path.exists():
@@ -174,10 +175,12 @@ def main() -> int:
     for marker in REQUIRED_SERVERS_API_MARKERS:
         require("servers API", servers_api, marker, failures)
 
-    for marker in REQUIRED_SIDEBAR_MARKERS:
-        require("Sidebar", sidebar, marker, failures)
+    for marker in REQUIRED_SHELL_MARKERS:
+        require("AppShell", shell, marker, failures)
+    forbid("AppShell", shell, "/api/staff/dashboard", failures)
+    require("layout", layout, 'import "@/app/ds.css"', failures)
+    require("ds.css", read(DASHBOARD_CSS), "min-height: 44px", failures)
 
-    setup_text = setup_shell + "\n" + setup_checklist
     for marker in REQUIRED_SETUP_MARKERS:
         require("setup flow", setup_text, marker, failures)
 
@@ -186,9 +189,6 @@ def main() -> int:
 
     for marker in FORBIDDEN_SERVERS_PAGE_PATTERNS:
         forbid("servers page", servers_page, marker, failures)
-
-    if "Boolean(categoryCheck?.ok) && Boolean(formCheck?.ok)" in setup_checklist:
-        failures.append("SetupLaunchChecklist still makes panel commands depend on forms_configured; forms must be optional")
 
     if failures:
         print("Dashboard command-center audit failed:")

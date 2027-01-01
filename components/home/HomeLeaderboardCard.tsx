@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import useNearViewport from "./useNearViewport";
 import { useCallback, useEffect, useState } from "react";
 import type { LevelingSnapshot } from "@/lib/levelingLive";
 
@@ -14,6 +15,7 @@ import type { LevelingSnapshot } from "@/lib/levelingLive";
 type CardState = "loading" | "ready" | "empty" | "unavailable";
 
 export default function HomeLeaderboardCard({ engagementHref }: { engagementHref: string }) {
+  const { ref, near } = useNearViewport();
   const [state, setState] = useState<CardState>("loading");
   const [snapshot, setSnapshot] = useState<LevelingSnapshot | null>(null);
 
@@ -37,13 +39,13 @@ export default function HomeLeaderboardCard({ engagementHref }: { engagementHref
   }, []);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    if (near) void load();
+  }, [load, near]);
 
   const top = (snapshot?.leaderboard || []).slice(0, 3);
 
   return (
-    <section className="ds-home-lead ds-card" aria-label="Top of the leaderboard">
+    <section ref={ref} className="ds-home-lead ds-card" aria-label="Top of the leaderboard">
       <div className="ds-card-head">
         <div>
           <h3 className="ds-card-title">Top of the leaderboard</h3>

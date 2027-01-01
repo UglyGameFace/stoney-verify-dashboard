@@ -1,3 +1,4 @@
+import { ACTIVE_TICKET_STATUSES, FALLBACK_CATEGORIES } from "@/lib/memberTickets";
 import { NextResponse } from "next/server";
 import { createServerSupabase } from "@/lib/supabase-server";
 import { getSession } from "@/lib/auth-server";
@@ -45,45 +46,6 @@ const ALLOWED_INTAKE_TYPES = new Set([
 ]);
 
 const ALLOWED_PRIORITIES = new Set(["low", "medium", "high", "urgent"]);
-
-const FALLBACK_CATEGORIES: CategoryRow[] = [
-  {
-    id: null,
-    name: "General Support",
-    slug: "general-support",
-    description: "General help, questions, and server support.",
-    intake_type: "general",
-    button_label: "Open Support Ticket",
-    is_default: true,
-  },
-  {
-    id: null,
-    name: "Verification Issue",
-    slug: "verification-issue",
-    description: "Help with pending verification, missing verified role, or verification review.",
-    intake_type: "verification",
-    button_label: "Open Verification Ticket",
-    is_default: false,
-  },
-  {
-    id: null,
-    name: "Appeals / Reports",
-    slug: "appeals-reports",
-    description: "Ban appeals, reports, and staff review requests.",
-    intake_type: "appeal",
-    button_label: "Open Appeal Ticket",
-    is_default: false,
-  },
-  {
-    id: null,
-    name: "COD / Service Support",
-    slug: "cod-service-support",
-    description: "Support for COD services, modded lobbies, older Call of Duty titles, and hosted service questions.",
-    intake_type: "custom",
-    button_label: "Open COD Support Ticket",
-    is_default: false,
-  },
-];
 
 function normalizeString(value: unknown): string {
   return String(value || "").trim();
@@ -255,7 +217,7 @@ async function findExistingOpenTicket(supabase: any, guildId: string, userId: st
     .select("*")
     .eq("guild_id", guildId)
     .eq("user_id", userId)
-    .in("status", ["open", "claimed"])
+    .in("status", ACTIVE_TICKET_STATUSES)
     .order("updated_at", { ascending: false })
     .limit(1)
     .maybeSingle();

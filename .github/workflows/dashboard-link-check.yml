@@ -5,12 +5,16 @@ on:
     paths:
       - "components/dashboard/DashboardDeepLinkBridge.tsx"
       - "app/layout.js"
+      - "components/UserDashboardClient.js"
+      - "components/tickets/TicketsWorkspace.tsx"
       - "tools/audit_dashboard_deep_links.py"
       - ".github/workflows/dashboard-link-check.yml"
   push:
     paths:
       - "components/dashboard/DashboardDeepLinkBridge.tsx"
       - "app/layout.js"
+      - "components/UserDashboardClient.js"
+      - "components/tickets/TicketsWorkspace.tsx"
       - "tools/audit_dashboard_deep_links.py"
       - ".github/workflows/dashboard-link-check.yml"
   workflow_dispatch:

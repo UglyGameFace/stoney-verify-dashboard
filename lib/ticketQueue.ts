@@ -89,7 +89,8 @@ export async function loadTicketQueue(guildId: string): Promise<TicketQueueData>
   const supabase = createServerSupabase();
 
   const [ticketsRes, categoriesRes] = await Promise.all([
-    supabase.from("tickets").select("*").eq("guild_id", guildId).order("updated_at", { ascending: false }).limit(300),
+    supabase.from("tickets").select("*").eq("guild_id", guildId)
+      .not("status", "in", "(closed,deleted)").order("updated_at", { ascending: false }).limit(300),
     supabase.from("ticket_categories").select("*").eq("guild_id", guildId),
   ]);
 
