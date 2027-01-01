@@ -7,6 +7,7 @@ import UserDashboardClient from "@/components/UserDashboardClient";
 import AuthStatePage from "@/components/dashboard/AuthStatePage";
 import { getDashboardAuthSession, type DashboardAuthSession } from "@/lib/dashboard-auth";
 import { getServerOverview, memberCounts, type ServerOverview } from "@/lib/serverState";
+import { raidFromConfig, securityDepthFromConfig } from "@/lib/protectionLive";
 import { env } from "@/lib/env";
 
 type DashboardPayload = Record<string, unknown>;
@@ -333,6 +334,13 @@ async function buildHomeData(session: DashboardAuthSession, guildId: string): Pr
         overview.spamGuard.enabled ? "SpamGuard is on" : "SpamGuard is off",
       ].join(" · ") + ".";
 
+  // Same live protection read the Protection page uses (Slice 2): raid and
+  // security-depth state parsed from this guild's config by the exact
+  // functions behind getProtectionLiveState — no second source.
+  const raid = overview ? raidFromConfig(overview.config) : null;
+  const secDepth = overview ? securityDepthFromConfig(overview.config) : null;
+  const honeypotOn = Boolean(secDepth?.honeypotChannelId);
+
   const protectionRows: HomeProtectionRow[] = !overview
     ? [{ name: "Protection state", note: "Live state couldn't be loaded just now.", tagLabel: "Unavailable", tagTone: "ghost" }]
     : [
@@ -350,16 +358,26 @@ async function buildHomeData(session: DashboardAuthSession, guildId: string): Pr
         },
         {
           name: "Honeypot channel",
-          note: "State isn't reported to the dashboard yet.",
-          tagLabel: "No data yet",
-          tagTone: "ghost",
+          note: honeypotOn
+            ? secDepth?.honeypotAction === "kick"
+              ? "Kick on post"
+              : `Timeout ${secDepth?.honeypotTimeoutMinutes ?? 60} min on post`
+            : "No trap channel set",
+          tagLabel: honeypotOn ? "On" : "Off",
+          tagTone: honeypotOn ? "on" : "ghost",
           extraOnMobile: true,
         },
         {
           name: "Raid mode",
-          note: "State isn't reported to the dashboard yet.",
-          tagLabel: "No data yet",
-          tagTone: "ghost",
+          note: raid?.active
+            ? raid.until
+              ? `Until ${new Date(raid.until).toLocaleString()}`
+              : "Active now"
+            : secDepth?.raidModeEnabled
+              ? "Auto-start on RaidGuard alert"
+              : undefined,
+          tagLabel: raid?.active ? "On" : "Off",
+          tagTone: raid?.active ? "warn" : "ghost",
           extraOnMobile: true,
         },
         {
