@@ -24,7 +24,8 @@ export type BotCommandAction =
   | "panic_lift"
   | "raid_engage"
   | "raid_lift"
-  | "quarantine_restore";
+  | "quarantine_restore"
+  | "quarantine_list";
 
 export type BotCommandRow = {
   id: string;
@@ -446,6 +447,13 @@ export async function queueQuarantineRestore(input: {
   const userId = normalizeString(input.userId);
   if (!userId) throw new Error("Missing userId");
   return insertCommand("quarantine_restore", { user_id: userId }, input.requestedBy, input.guildId);
+}
+
+export async function queueQuarantineList(input: {
+  guildId?: string | null;
+  requestedBy?: string | null;
+}) {
+  return insertCommand("quarantine_list", {}, input.requestedBy, input.guildId);
 }
 
 export async function getBotCommand(commandId: string): Promise<BotCommandRow | null> {
