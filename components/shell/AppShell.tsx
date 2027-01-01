@@ -433,19 +433,27 @@ function ShellInner({ children, guildIdProp }: { children: ReactNode; guildIdPro
           </button>
         </nav>
       ) : (
-        <nav className="ds-tabbar" style={{ gridTemplateColumns: "repeat(3, minmax(0, 1fr))" }} aria-label="Dashboard">
-          <Link href="/" className="ds-tab">
-            <ShieldLeafIcon size={20} />
-            <span>Home</span>
-          </Link>
-          <Link href="/servers" className="ds-tab">
-            <ServersIcon size={20} />
-            <span>Servers</span>
-          </Link>
-          <Link href="/auth-status" className="ds-tab">
-            <span style={{ fontSize: 17, lineHeight: 1 }}>{avatarInitial}</span>
-            <span>Account</span>
-          </Link>
+        <nav className="ds-tabbar" aria-label="Dashboard">
+          {tabDestinations.map((dest) => {
+            const Icon = dest.icon;
+            const isActive = dest.tab === "home";
+            return (
+              <Link key={dest.key} href="/" className={`ds-tab ${isActive ? "active" : ""}`} aria-current={isActive ? "page" : undefined}>
+                <Icon size={20} />
+                <span>{dest.tabLabel || dest.label}</span>
+              </Link>
+            );
+          })}
+          <button
+            type="button"
+            className={`ds-tab ${moreOpen ? "active" : ""}`}
+            onClick={() => setMoreOpen(true)}
+            aria-haspopup="dialog"
+            aria-expanded={moreOpen}
+          >
+            <MoreIcon size={20} />
+            <span>More</span>
+          </button>
         </nav>
       )}
 
@@ -453,6 +461,36 @@ function ShellInner({ children, guildIdProp }: { children: ReactNode; guildIdPro
       <div className={`ds-sheet-scrim ${moreOpen ? "open" : ""}`} onClick={() => setMoreOpen(false)} aria-hidden="true" />
       <div className={`ds-sheet ${moreOpen ? "open" : ""}`} role="dialog" aria-modal="true" aria-label="More pages" aria-hidden={!moreOpen}>
         <div className="ds-sheet-handle" />
+        {!guildId ? (
+          <>
+            {moreSheetItems.map((dest) => {
+              const Icon = dest.icon;
+              return (
+                <Link key={dest.key} href="/" className="ds-sheet-item" onClick={() => setMoreOpen(false)} tabIndex={moreOpen ? 0 : -1}>
+                  <Icon size={19} />
+                  {dest.label}
+                  <span className="ds-sheet-chevron">
+                    <ChevronRightIcon size={15} />
+                  </span>
+                </Link>
+              );
+            })}
+            <Link href="/servers" className="ds-sheet-item" onClick={() => setMoreOpen(false)} tabIndex={moreOpen ? 0 : -1}>
+              <ServersIcon size={19} />
+              Servers
+              <span className="ds-sheet-chevron">
+                <ChevronRightIcon size={15} />
+              </span>
+            </Link>
+            <Link href="/auth-status" className="ds-sheet-item" onClick={() => setMoreOpen(false)} tabIndex={moreOpen ? 0 : -1}>
+              <span style={{ width: 19, textAlign: "center", fontWeight: 700 }}>{avatarInitial}</span>
+              Account
+              <span className="ds-sheet-chevron">
+                <ChevronRightIcon size={15} />
+              </span>
+            </Link>
+          </>
+        ) : null}
         {guildId
           ? moreSheetItems.map((dest) => {
               const Icon = dest.icon;
