@@ -77,7 +77,7 @@ export async function waitForBotCommand(
   const intervalMs =
     typeof options.intervalMs === "number" && options.intervalMs > 0
       ? options.intervalMs
-      : 1_500;
+      : 500;
 
   const started = Date.now();
   let latest: BotCommandRow | null = null;

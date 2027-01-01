@@ -34,7 +34,7 @@ export const revalidate = 0;
 // exactly that state, never the hoped-for one.
 
 const WAIT_TIMEOUT_MS = 60_000;
-const WAIT_INTERVAL_MS = 1_500;
+const WAIT_INTERVAL_MS = 500;
 
 function clean(value: unknown): string {
   return String(value ?? "").trim();

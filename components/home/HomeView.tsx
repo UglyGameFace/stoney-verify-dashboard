@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import HomeLeaderboardCard from "./HomeLeaderboardCard";
 import HomeMembersStat from "./HomeMembersStat";
+import HomeOnlineStat from "./HomeOnlineStat";
 import HomeMessagesCard from "./HomeMessagesCard";
 
 // The revamped Home (guild overview), built to the approved mockup.
@@ -46,6 +47,8 @@ export type HomeData = {
   /** Members stat is rendered by HomeMembersStat (live bot snapshot). */
   membersHref: string;
   membersDelta: string;
+  /** Online-now stat is rendered by HomeOnlineStat (same snapshot). */
+  onlineHref: string;
   needs: HomeNeed[];
   ticketTotal: number | null;
   needsQueueHref: string;
@@ -75,6 +78,7 @@ export default function HomeView({ data }: { data: HomeData }) {
           guild_members mirror count */}
       <section className="ds-home-stats ds-stats" aria-label="Server numbers">
         <HomeMembersStat href={data.membersHref} delta={data.membersDelta} />
+        <HomeOnlineStat href={data.onlineHref} />
         {data.stats.map((stat) => {
           const body = (
             <>

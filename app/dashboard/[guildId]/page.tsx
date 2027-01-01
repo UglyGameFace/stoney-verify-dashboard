@@ -310,12 +310,13 @@ async function buildHomeData(session: DashboardAuthSession, guildId: string) {
     // only counts bot-synced rows and drifts from the real total.
     membersHref: `${base}/members`,
     membersDelta: joinsThisWeek > 0 ? `+${joinsThisWeek} joined this week` : "From the bot's live roster",
+    // The Online-now stat is NOT in this array either: HomeOnlineStat
+    // renders it client-side from the same members_snapshot (the bot
+    // only has presence data since it started running with the
+    // presences intent; a server-rendered placeholder here hardcoded
+    // "Presence unavailable" even once the data existed).
+    onlineHref: `${base}/members`,
     stats: [
-      {
-        key: "Online now",
-        value: "—",
-        delta: "Presence unavailable",
-      },
       { key: "Open tickets", value: String(tickets.total ?? "—"), delta: openTicketsDelta, href: `${base}/tickets` },
       {
         key: "Warns today",
