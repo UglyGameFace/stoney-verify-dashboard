@@ -1762,3 +1762,171 @@ button.ds-only-mobile { display: inline-flex; }
 .ds-landing-foot {
   margin-top: 18px;
 }
+
+/* ---------------------------------------------------------- analytics */
+
+.ds-ana {
+  display: grid;
+  gap: 14px;
+  align-content: start;
+}
+
+.ds-ana-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.ds-ana-chips {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ds-ana-chip {
+  min-height: 48px;
+  padding: 10px 18px;
+  border-radius: 999px;
+  border: 1px solid var(--ds-line);
+  background: var(--ds-panel);
+  color: var(--ds-ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 150ms ease, background 150ms ease, color 150ms ease;
+}
+
+.ds-ana-chip:hover {
+  border-color: var(--ds-lime);
+}
+
+.ds-ana-chip.on {
+  background: var(--ds-lime);
+  border-color: var(--ds-lime);
+  color: var(--ds-on-lime);
+}
+
+.ds-ana-export {
+  min-height: 48px;
+}
+
+@media (min-width: 1024px) {
+  .ds-ana-grid-main {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    align-items: start;
+  }
+}
+
+.ds-ana-mobile {
+  display: grid;
+  gap: 14px;
+}
+
+.ds-ana-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: 120px;
+  margin-top: 12px;
+}
+
+.ds-ana-bar {
+  flex: 1 1 0;
+  min-width: 3px;
+  border-radius: 3px 3px 0 0;
+  background: linear-gradient(180deg, var(--ds-lime2), var(--ds-green));
+  display: block;
+}
+
+.ds-ana-bar-pair {
+  flex: 1 1 0;
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 100%;
+}
+
+.ds-ana-bars.growth {
+  height: 100px;
+}
+
+.ds-ana-bar.join {
+  background: linear-gradient(180deg, var(--ds-lime2), var(--ds-green));
+  height: 100%;
+}
+
+.ds-ana-bar-pair .ds-ana-bar {
+  height: auto;
+}
+
+.ds-ana-bar.leave {
+  background: var(--ds-dim);
+}
+
+.ds-ana-heat {
+  display: grid;
+  gap: 3px;
+  margin-top: 12px;
+}
+
+.ds-ana-heat-row {
+  display: grid;
+  grid-template-columns: 34px repeat(12, 1fr);
+  gap: 3px;
+  align-items: center;
+}
+
+.ds-ana-heat-day {
+  color: var(--ds-dim);
+  font-size: 11px;
+  font-family: var(--ds-font-mono);
+}
+
+.ds-ana-heat-cell {
+  display: block;
+  height: 14px;
+  border-radius: 3px;
+  background: var(--ds-panel2);
+}
+
+.ds-ana-note {
+  color: var(--ds-mut);
+  font-size: 13.5px;
+  line-height: 1.55;
+  margin: 12px 0 0;
+}
+
+.ds-ana-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--ds-line);
+}
+
+.ds-ana-row:first-of-type {
+  border-top: 0;
+}
+
+.ds-ana-row-name {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ds-ana-row-value {
+  color: var(--ds-mut);
+  font-family: var(--ds-font-mono);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.ds-ana-foot {
+  margin: 0;
+}
