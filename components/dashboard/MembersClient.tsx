@@ -375,6 +375,9 @@ export default function MembersClient({ guildId }: { guildId: string }) {
         </select>
       </div>
 
+      {snapshot && snapshot.rosterPartial ? (
+        <p className="ds-mem-note">The bot&apos;s member list is still syncing — showing {snapshot.rosterCount} of {snapshot.memberCount} members. Refresh in a moment for the full roster.</p>
+      ) : null}
       {snapshot && !snapshot.xpAvailable ? (
         <p className="ds-mem-note">Levels aren&apos;t readable right now — the XP store didn&apos;t answer, so levels show as blank instead of guessed.</p>
       ) : null}

@@ -41,6 +41,7 @@ export type MembersSnapshot = {
   status: "ok" | "storage_unavailable" | "roster_unavailable";
   memberCount: number;
   rosterCount: number;
+  rosterPartial: boolean;
   counts: { total: number; verified: number; unverified: number; quarantined: number };
   xpAvailable: boolean;
   quarantineAvailable: boolean;
@@ -176,6 +177,7 @@ export function membersSnapshotFromResult(raw: unknown): MembersSnapshot | null 
     status,
     memberCount: Math.trunc(num(raw.member_count)),
     rosterCount: Math.trunc(num(raw.roster_count)),
+    rosterPartial: raw.roster_partial === true,
     counts: {
       total: Math.trunc(num(counts.total)),
       verified: Math.trunc(num(counts.verified)),
