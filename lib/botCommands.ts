@@ -26,7 +26,9 @@ export type BotCommandAction =
   | "raid_lift"
   | "quarantine_restore"
   | "quarantine_list"
-  | "analytics_snapshot";
+  | "analytics_snapshot"
+  | "leveling_snapshot"
+  | "leveling_update_settings";
 
 export type BotCommandRow = {
   id: string;
@@ -468,6 +470,30 @@ export async function queueAnalyticsSnapshot(input: {
 }) {
   const days = [7, 30, 90, 365].includes(input.days) ? input.days : 30;
   return insertCommand("analytics_snapshot", { days }, input.requestedBy, input.guildId);
+}
+
+// Leveling (revamp Slice 4). Settings live in the bot's guild config
+// (leveling_settings_v1) and XP rows in the bot's Postgres, so reads
+// and writes both go through the bot: the snapshot returns parsed
+// settings + leaderboard, and the update merges the patch through the
+// leveling service's own parser, writes via the guild-config path,
+// then reads back and verifies every patched field — the result's
+// status is "ok" only when the read-back matches.
+export async function queueLevelingSnapshot(input: {
+  guildId?: string | null;
+  limit?: number;
+  requestedBy?: string | null;
+}) {
+  const limit = Math.min(25, Math.max(1, Math.trunc(input.limit || 10)));
+  return insertCommand("leveling_snapshot", { limit }, input.requestedBy, input.guildId);
+}
+
+export async function queueLevelingUpdateSettings(input: {
+  guildId?: string | null;
+  settings: Record<string, Json>;
+  requestedBy?: string | null;
+}) {
+  return insertCommand("leveling_update_settings", { settings: input.settings }, input.requestedBy, input.guildId);
 }
 
 export async function getBotCommand(commandId: string): Promise<BotCommandRow | null> {

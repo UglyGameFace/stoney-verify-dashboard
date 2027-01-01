@@ -1,5 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import HomeLeaderboardCard from "./HomeLeaderboardCard";
+import HomeMessagesCard from "./HomeMessagesCard";
 
 // The revamped Home (guild overview), built to the approved mockup.
 // Desktop order: hero → stats → messages + needs-you → protection +
@@ -70,20 +72,10 @@ export default function HomeView({ data }: { data: HomeData }) {
         ))}
       </section>
 
-      {/* messages this week — no endpoint reports message volume yet */}
-      <section className="ds-home-chart ds-card" aria-label="Messages this week">
-        <div className="ds-card-head">
-          <div>
-            <h3 className="ds-card-title">Messages this week</h3>
-            <div className="ds-card-sub">Across all text channels</div>
-          </div>
-        </div>
-        <p className="ds-empty-note">
-          <strong>Not connected yet.</strong> Message activity isn&apos;t reported to the dashboard today —
-          this chart lights up when the Analytics page lands in this revamp. No numbers are shown rather
-          than invented ones.
-        </p>
-      </section>
+      {/* messages this week — wired to the real analytics snapshot in
+          Slice 4 (the endpoint landed with Analytics in Slice 3); the
+          card loads client-side so Home never waits on the bot */}
+      <HomeMessagesCard />
 
       {/* needs you */}
       <section className="ds-home-needs ds-card ds-needs" aria-label="Needs you">
@@ -139,22 +131,10 @@ export default function HomeView({ data }: { data: HomeData }) {
         </Link>
       </section>
 
-      {/* leaderboard — leveling data has no dashboard endpoint yet */}
-      <section className="ds-home-lead ds-card" aria-label="Top of the leaderboard">
-        <div className="ds-card-head">
-          <div>
-            <h3 className="ds-card-title">Top of the leaderboard</h3>
-            <div className="ds-card-sub">Leveling — message &amp; voice XP</div>
-          </div>
-        </div>
-        <p className="ds-empty-note">
-          <strong>Not connected yet.</strong> Leveling runs in the bot, but its leaderboard isn&apos;t
-          reported to the dashboard today — it arrives with the Engagement page in this revamp.
-        </p>
-        <Link href={data.engagementHref} className="ds-btn small ds-lead-settings">
-          Leveling settings
-        </Link>
-      </section>
+      {/* leaderboard — wired to the real leveling snapshot in Slice 4
+          (leveling_snapshot command), loaded client-side like the
+          messages card so Home never waits on the bot */}
+      <HomeLeaderboardCard engagementHref={data.engagementHref} />
     </div>
   );
 }
