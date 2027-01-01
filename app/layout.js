@@ -2,11 +2,8 @@ import React from "react"
 import "@/app/globals.css"
 import "@/app/readability.css"
 import "@/app/portal-responsive.css"
-import "@/app/appearance.css"
-import "@/app/appearance-stability.css"
 import "@/app/navigation-stability.css"
 import "@/app/setup-cleanup.css"
-import "@/app/staff-dashboard-focus.css"
 import "@/app/auth-state.css"
 import "@/app/command-center-v2.css"
 import "@/app/tablet-landscape-fix.css"
@@ -21,9 +18,14 @@ export const metadata = { title: env.appName, description: "Discord moderation a
 // legacy GlobalDashboardNav bottom bar, the per-user QuickAppearanceDock,
 // and the AppearanceHydrator are removed. Every route renders inside the
 // revamp AppShell (one nav system per form factor, one designed theme).
-// The legacy CSS imports stay for now — page content rebuilt in earlier
-// slices still uses their base classes; Slice 10's CSS pass retires the
-// files that nothing live needs any more.
+// CSS state after the Slice 10 pass: ds.css is the design system. Three
+// legacy files were deleted with proof (appearance.css +
+// appearance-stability.css served only the retired appearance customizer;
+// staff-dashboard-focus.css was scoped entirely to dead classes). The
+// remaining legacy files still carry rules for live legacy-class content
+// (tickets/categories/member surfaces and the auth-state gates) and are
+// named, with reasons, in the Slice 10 closing audit — they retire as
+// that content is rebuilt into ds classes, not before.
 export default function RootLayout({ children }) {
   return React.createElement(
     "html",
