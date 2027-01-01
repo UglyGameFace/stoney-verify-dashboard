@@ -8,12 +8,13 @@ export const revalidate = 0;
 
 type PageProps = { params: { guildId: string } };
 
-// Engagement (revamp Slice 4) — was a planned-state page naming five
-// systems the bot runs with no dashboard surface. Leveling now lands
-// for real: settings + leaderboard read and written through the bot
-// (leveling_snapshot / leveling_update_settings commands), every save
-// verified by the bot's read-back. Social alerts, starboard,
-// giveaways, and economy stay as honest planned tabs inside the page
+// Engagement (revamp Slices 4–5) — was a planned-state page naming
+// five systems the bot runs with no dashboard surface. Leveling
+// landed in Slice 4 (settings + leaderboard through the bot, every
+// save verified by read-back); Starboard and Giveaways land in
+// Slice 5 (starboard settings + stats, giveaway list / end-early /
+// reroll / create — all through the bot-command queue). Social
+// alerts and economy stay as honest planned tabs inside the page
 // until their slices land.
 export default async function EngagementPage({ params }: PageProps) {
   const guildId = String(params.guildId || "").trim();

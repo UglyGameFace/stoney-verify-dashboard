@@ -8,15 +8,20 @@ import {
   type LevelingSettings,
   type LevelingSnapshot,
 } from "@/lib/levelingLive";
+import EngagementStarboard from "@/components/dashboard/EngagementStarboard";
+import EngagementGiveaways from "@/components/dashboard/EngagementGiveaways";
 
-// Engagement (revamp Slice 4) — the mockup's five section chips, with
-// Leveling wired for real and the other four kept as honest planned
-// states until their slices land. Leveling reads and writes go through
-// the bot (leveling_snapshot / leveling_update_settings commands):
-// settings live in the bot's guild config, XP rows in its Postgres.
-// Every save is verified by the bot's read-back before this page says
-// "Saved" — a mismatch shows the fields that didn't stick and adopts
-// what the bot actually has.
+// Engagement (revamp Slices 4–5) — the mockup's five section chips.
+// Leveling (Slice 4), Starboard and Giveaways (Slice 5) are wired for
+// real; Social alerts and Economy stay as honest planned states until
+// their slices land. Leveling reads and writes go through the bot
+// (leveling_snapshot / leveling_update_settings commands): settings
+// live in the bot's guild config, XP rows in its Postgres. Every save
+// is verified by the bot's read-back before this page says "Saved" —
+// a mismatch shows the fields that didn't stick and adopts what the
+// bot actually has. Starboard and Giveaways are self-contained tabs
+// (EngagementStarboard / EngagementGiveaways) with their own bot
+// round-trips, mounted when their chip is picked.
 
 type Tab = "leveling" | "alerts" | "starboard" | "giveaways" | "economy";
 type LoadState = "loading" | "ready" | "unavailable";
@@ -30,18 +35,10 @@ const TABS: { id: Tab; label: string; mobileLabel: string }[] = [
   { id: "economy", label: "Economy", mobileLabel: "Economy" },
 ];
 
-const PLANNED: Record<Exclude<Tab, "leveling">, { title: string; copy: string }> = {
+const PLANNED: Partial<Record<Tab, { title: string; copy: string }>> = {
   alerts: {
     title: "Social alerts",
     copy: "RSS, YouTube, Twitch, and Bluesky feeds posting into your announcement channels, each with its own message and ping role.",
-  },
-  starboard: {
-    title: "Starboard",
-    copy: "The star threshold, board channel, custom emoji, and ignore list — plus the most-starred posts.",
-  },
-  giveaways: {
-    title: "Giveaways",
-    copy: "Host giveaways with entry requirements, bonus entries, scheduled starts, rerolls, and early ends.",
   },
   economy: {
     title: "Economy",
@@ -298,7 +295,7 @@ export default function EngagementClient({ guildId }: { guildId: string }) {
     [roles]
   );
 
-  const planned = tab !== "leveling" ? PLANNED[tab as Exclude<Tab, "leveling">] : null;
+  const planned = PLANNED[tab] || null;
 
   return (
     <div className="ds-lvl">
@@ -339,6 +336,10 @@ export default function EngagementClient({ guildId }: { guildId: string }) {
           </p>
         </section>
       ) : null}
+
+      {tab === "starboard" ? <EngagementStarboard /> : null}
+
+      {tab === "giveaways" ? <EngagementGiveaways /> : null}
 
       {tab === "leveling" && state === "loading" ? (
         <p className="ds-landing-note" role="status">
