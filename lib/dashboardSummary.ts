@@ -20,7 +20,11 @@ export function alertCounts(guildId: string) {
   const count = (table: string) => db.from(table).select("*", { count: "exact", head: true }).eq("guild_id", guildId);
   return Promise.all([
     countRows(count("raid_events").gte("created_at", since)),
-    countRows(count("verification_flags").eq("flagged", true)),
+    // Same 24h window as raid_events: without it, every flag ever
+    // raised (including long-handled ones) lights the shell's
+    // Protection pill forever. verification_flags has no resolved
+    // column to filter on, so recency is the honest bound.
+    countRows(count("verification_flags").eq("flagged", true).gte("created_at", since)),
   ]);
 }
 
