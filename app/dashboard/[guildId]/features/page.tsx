@@ -42,7 +42,7 @@ export default async function FeaturesPage({ params }: PageProps) {
         ))}
       </div>
       <p className="muted" style={{ marginTop: 16 }}>
-        Looking for channel names and fonts? <Link href={`${base}/channel-builder`}>Read where those live now</Link>.
+        Looking for channel names and fonts? They live in the bot&apos;s Design tools in Discord — see <Link href={`${base}/design`}>Design &amp; Content</Link> for where they are managed.
       </p>
     </StaffShell>
   );

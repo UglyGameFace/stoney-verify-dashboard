@@ -1,7 +1,7 @@
 import Link from "next/link";
 import TicketCategoriesManager from "@/components/dashboard/TicketCategoriesManager";
 import AuthStatePage from "@/components/dashboard/AuthStatePage";
-import SetupWorkspaceShell from "@/components/dashboard/SetupWorkspaceShell";
+import { StaffShell } from "@/components/dashboard/GuildPageShell";
 import { getDashboardAuthSession, type DashboardAuthSession } from "@/lib/dashboard-auth";
 import { refreshPageSessionIfNeeded } from "@/lib/page-session-refresh";
 
@@ -89,20 +89,26 @@ export default async function GuildCategoriesPage({ params }: PageProps) {
   const base = dashboardBaseHref(routeGuildId);
 
   return (
-    <SetupWorkspaceShell
-      activeStep="categories"
-      eyebrow="Step 2 of 3"
-      title="Ticket Categories"
-      description="Create clear issue types, routing defaults, button labels, and safe category rules before publishing your public ticket panel."
-      dashboardBaseHref={base}
-      actions={
-        <>
-          <Link href={base} className="button primary">Dashboard</Link>
-          <Link href={`${base}/forms`} className="button ghost">Next: Forms</Link>
-        </>
-      }
-    >
+    <StaffShell>
+      <div className="ds-tix-head">
+        <div className="ds-tix-head-main">
+          <div className="ds-mono">Community · Tickets</div>
+          <h1>Ticket Categories</h1>
+          <p className="ds-tix-sub">
+            Create clear issue types, routing defaults, button labels, and safe category rules before publishing
+            your public ticket panel.
+          </p>
+        </div>
+        <div className="ds-tix-head-actions">
+          <Link href={`${base}/tickets`} className="ds-btn">
+            Queue
+          </Link>
+          <Link href={`${base}/forms`} className="ds-btn">
+            Forms
+          </Link>
+        </div>
+      </div>
       <TicketCategoriesManager />
-    </SetupWorkspaceShell>
+    </StaffShell>
   );
 }

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
-import Sidebar from "@/components/Sidebar";
+import AppShell from "@/components/shell/AppShell";
 import TicketDetailClient from "@/components/TicketDetailClient";
 import {
   getSession,
@@ -24,6 +24,10 @@ type SessionLike = {
   discordUser?: {
     id?: string | null;
     username?: string | null;
+  } | null;
+  authContext?: {
+    selected_guild_id?: string | null;
+    guild_id?: string | null;
   } | null;
 } | null;
 
@@ -423,16 +427,15 @@ export default async function TicketPage({ params }: TicketPageProps) {
 
   const data = await fetchTicketData(ticketId, session);
 
+  const shellGuildId = normalizeString(session.authContext?.selected_guild_id || session.authContext?.guild_id || "");
+
   return (
-    <div className="shell">
-      <Sidebar />
-      <main className="content">
-        {data?.ok ? (
-          <TicketDetailClient initialData={data} ticketId={ticketId} />
-        ) : (
-          <TicketUnavailableState error={data?.error} ticketId={ticketId} />
-        )}
-      </main>
-    </div>
+    <AppShell guildId={shellGuildId || undefined}>
+      {data?.ok ? (
+        <TicketDetailClient initialData={data} ticketId={ticketId} />
+      ) : (
+        <TicketUnavailableState error={data?.error} ticketId={ticketId} />
+      )}
+    </AppShell>
   );
 }

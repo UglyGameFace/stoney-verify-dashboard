@@ -2905,3 +2905,372 @@ button.ds-only-mobile { display: inline-flex; }
 .ds-stat-link:hover {
   border-color: var(--ds-line2);
 }
+
+/* ------------------------------------------------------------ tickets (Slice 8)
+   One workspace, two designed arrangements. Desktop: queue table beside the
+   open ticket. Phone: stacked queue cards; opening a ticket swaps the queue
+   for the full-screen ticket (the shell tab bar stays the only bottom nav).
+   The detail body is the existing TicketDetailClient (legacy classes inside
+   its own cards) — the pane frames it, it does not restyle it. */
+
+.ds-tix-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.ds-tix-head-main h1 {
+  margin: 4px 0 0;
+  font-size: clamp(26px, 4vw, 34px);
+  line-height: 1.1;
+}
+
+.ds-tix-sub {
+  color: var(--ds-mut);
+  margin: 8px 0 0;
+  max-width: 640px;
+  line-height: 1.55;
+}
+
+.ds-tix-head-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.ds-tix-notice {
+  border: 1px solid var(--ds-red-edge);
+  background: var(--ds-red-deep);
+  color: var(--ds-panic-text);
+  border-radius: var(--ds-r-sm);
+  padding: 10px 14px;
+  margin-bottom: 14px;
+  font-size: 14px;
+}
+
+.ds-tix-layout {
+  display: grid;
+  gap: 18px;
+  align-items: start;
+}
+
+.ds-tix-queue {
+  background: linear-gradient(180deg, var(--ds-panel2), var(--ds-panel));
+  border: 1px solid var(--ds-line);
+  border-radius: var(--ds-r);
+  padding: 14px;
+  min-width: 0;
+}
+
+.ds-tix-tools {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.ds-tix-search {
+  width: 100%;
+}
+
+.ds-tix-chips {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ds-tix-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--ds-line2);
+  background: var(--ds-panel);
+  color: var(--ds-mut);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ds-tix-chip.on {
+  background: var(--ds-deep);
+  border-color: var(--ds-green);
+  color: var(--ds-ink);
+}
+
+.ds-tix-chip-count {
+  font-family: var(--ds-font-mono);
+  font-size: 12px;
+  color: var(--ds-lime2);
+}
+
+.ds-tix-table-head {
+  display: none;
+}
+
+.ds-tix-rows {
+  display: grid;
+  gap: 10px;
+}
+
+/* Phone: the row is a stacked card (mockup M.tickets). */
+.ds-tix-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "main status"
+    "line line"
+    "action action";
+  gap: 8px 10px;
+  align-items: center;
+  background: var(--ds-panel);
+  border: 1px solid var(--ds-line);
+  border-radius: var(--ds-r-sm);
+  padding: 12px;
+  cursor: pointer;
+}
+
+.ds-tix-row:hover {
+  border-color: var(--ds-line2);
+}
+
+.ds-tix-row.selected {
+  border-color: var(--ds-green);
+  background: var(--ds-panel2);
+}
+
+.ds-tix-cell-main {
+  grid-area: main;
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.ds-tix-id {
+  font-family: var(--ds-font-mono);
+  font-weight: 700;
+  font-size: 13.5px;
+  color: var(--ds-ink);
+  white-space: nowrap;
+}
+
+.ds-tix-title {
+  display: none;
+}
+
+.ds-tix-priority {
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: capitalize;
+  color: var(--ds-gold);
+}
+
+.ds-tix-cell-member,
+.ds-tix-cell-wait {
+  display: none;
+}
+
+.ds-tix-cell-cat {
+  display: none;
+}
+
+.ds-tix-cell-status {
+  grid-area: status;
+  justify-self: end;
+}
+
+.ds-tix-cell-line {
+  grid-area: line;
+  color: var(--ds-mut);
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ds-tix-cell-action {
+  grid-area: action;
+}
+
+.ds-tix-cell-action .ds-btn {
+  width: 100%;
+  min-height: 48px;
+  font-size: 14.5px;
+}
+
+.ds-tix-foot {
+  color: var(--ds-dim);
+  font-size: 13px;
+  line-height: 1.55;
+  margin: 14px 2px 0;
+}
+
+.ds-tix-detail {
+  min-width: 0;
+  display: none;
+}
+
+.ds-tix-layout.has-detail .ds-tix-queue {
+  display: none;
+}
+
+.ds-tix-layout.has-detail .ds-tix-detail {
+  display: block;
+}
+
+.ds-tix-backbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.ds-tix-backbar-id {
+  font-family: var(--ds-font-mono);
+  font-weight: 700;
+  color: var(--ds-mut);
+}
+
+.ds-tix-backbar .ds-btn:last-child {
+  margin-left: auto;
+}
+
+.ds-tix-state {
+  border: 1px dashed var(--ds-line2);
+  border-radius: var(--ds-r-sm);
+  padding: 22px 18px;
+  text-align: center;
+  color: var(--ds-mut);
+}
+
+.ds-tix-state strong {
+  display: block;
+  color: var(--ds-ink);
+  font-family: var(--ds-font-head);
+  font-size: 16.5px;
+  margin-bottom: 6px;
+}
+
+.ds-tix-state p {
+  margin: 0 auto 12px;
+  max-width: 460px;
+  line-height: 1.55;
+}
+
+.ds-tix-state .ds-btn {
+  margin: 0 auto;
+}
+
+.ds-tix-state-idle {
+  margin-top: 0;
+}
+
+/* Desktop: queue table beside the open ticket (mockup D.tickets + pane). */
+@media (min-width: 1024px) {
+  .ds-tix-layout {
+    grid-template-columns: minmax(360px, 460px) minmax(0, 1fr);
+  }
+
+  .ds-tix-layout.has-detail .ds-tix-queue {
+    display: block;
+  }
+
+  .ds-tix-detail {
+    display: block;
+  }
+
+  .ds-tix-backbar .ds-btn:first-child {
+    display: none;
+  }
+
+  .ds-tix-table-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr) minmax(0, 0.95fr) 64px minmax(0, 0.9fr) 118px;
+    gap: 10px;
+    padding: 4px 12px 8px;
+    color: var(--ds-dim);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+  }
+
+  .ds-tix-rows {
+    gap: 0;
+  }
+
+  .ds-tix-row {
+    grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr) minmax(0, 0.95fr) 64px minmax(0, 0.9fr) 118px;
+    grid-template-areas: "main member cat wait status action";
+    gap: 10px;
+    background: transparent;
+    border: none;
+    border-top: 1px solid var(--ds-line);
+    border-radius: 0;
+    padding: 10px 12px;
+  }
+
+  .ds-tix-row.selected {
+    background: var(--ds-panel2);
+    box-shadow: inset 3px 0 0 var(--ds-lime);
+  }
+
+  .ds-tix-cell-main {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1px;
+  }
+
+  .ds-tix-title {
+    display: block;
+    color: var(--ds-dim);
+    font-size: 12.5px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+  }
+
+  .ds-tix-cell-member {
+    display: block;
+    color: var(--ds-ink);
+    font-size: 14px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .ds-tix-cell-cat {
+    display: block;
+    min-width: 0;
+  }
+
+  .ds-tix-cell-wait {
+    display: block;
+    color: var(--ds-mut);
+    font-size: 13.5px;
+    white-space: nowrap;
+  }
+
+  .ds-tix-cell-status {
+    justify-self: start;
+  }
+
+  .ds-tix-cell-line {
+    display: none;
+  }
+
+  .ds-tix-cell-action .ds-btn {
+    width: auto;
+    min-height: 34px;
+    font-size: 13px;
+  }
+}

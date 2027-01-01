@@ -1,7 +1,7 @@
 import Link from "next/link";
 import TicketFormsManager from "@/components/dashboard/TicketFormsManager";
 import AuthStatePage from "@/components/dashboard/AuthStatePage";
-import SetupWorkspaceShell from "@/components/dashboard/SetupWorkspaceShell";
+import { StaffShell } from "@/components/dashboard/GuildPageShell";
 import { getDashboardAuthSession, type DashboardAuthSession } from "@/lib/dashboard-auth";
 import { refreshPageSessionIfNeeded } from "@/lib/page-session-refresh";
 
@@ -89,20 +89,26 @@ export default async function GuildFormsPage({ params }: PageProps) {
   const base = dashboardBaseHref(routeGuildId);
 
   return (
-    <SetupWorkspaceShell
-      activeStep="forms"
-      eyebrow="Step 3 of 3"
-      title="Ticket Forms"
-      description="Control what members answer after choosing an issue type. Smart defaults work automatically, and custom questions override them per category."
-      dashboardBaseHref={base}
-      actions={
-        <>
-          <Link href={`${base}/categories`} className="button ghost">Back: Categories</Link>
-          <Link href={base} className="button primary">Finish Setup</Link>
-        </>
-      }
-    >
+    <StaffShell>
+      <div className="ds-tix-head">
+        <div className="ds-tix-head-main">
+          <div className="ds-mono">Community · Tickets</div>
+          <h1>Ticket Forms</h1>
+          <p className="ds-tix-sub">
+            Control what members answer after choosing an issue type. Smart defaults work automatically, and
+            custom questions override them per category.
+          </p>
+        </div>
+        <div className="ds-tix-head-actions">
+          <Link href={`${base}/tickets`} className="ds-btn">
+            Queue
+          </Link>
+          <Link href={`${base}/categories`} className="ds-btn">
+            Categories
+          </Link>
+        </div>
+      </div>
       <TicketFormsManager />
-    </SetupWorkspaceShell>
+    </StaffShell>
   );
 }
