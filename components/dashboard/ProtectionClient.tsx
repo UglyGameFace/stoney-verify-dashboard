@@ -139,6 +139,7 @@ export default function ProtectionClient({ initialAntiNuke, initialSpamGuard, in
   const [settings, setSettings] = useState<SecurityDepthSettings>(initialLive.settings);
   const [raid, setRaid] = useState(initialLive.raid);
   const [quarantine, setQuarantine] = useState(initialLive.quarantine);
+  const [quarantineState, setQuarantineState] = useState<"loading" | "ready" | "unavailable">("loading");
   const [channels] = useState(initialLive.channels);
   const [restoredIds, setRestoredIds] = useState<Record<string, boolean>>({});
   const [rowNotes, setRowNotes] = useState<Record<string, string>>({});
@@ -158,12 +159,40 @@ export default function ProtectionClient({ initialAntiNuke, initialSpamGuard, in
         const live = json.live as ProtectionLiveState;
         setSettings(live.settings);
         setRaid(live.raid);
-        setQuarantine(live.quarantine);
       }
     } catch {
       /* keep the last known state */
     }
   }, []);
+
+  // The quarantine table lives in the bot's own Postgres, which this
+  // dashboard cannot read directly — the list comes from the bot
+  // itself, as a quarantine_list command result.
+  const loadQuarantine = useCallback(async () => {
+    setQuarantineState("loading");
+    const outcome = await queueAndWait("quarantine_list", {});
+    if (!outcome.ok || clean(outcome.result.status) !== "ok") {
+      setQuarantineState("unavailable");
+      return;
+    }
+    const rawEntries = Array.isArray(outcome.result.entries) ? outcome.result.entries : [];
+    const entries: QuarantineEntry[] = rawEntries.map((raw) => {
+      const row = (raw || {}) as Record<string, unknown>;
+      return {
+        userId: clean(row.user_id),
+        username: clean(row.username) || null,
+        roleCount: Number(row.role_count) || 0,
+        reason: clean(row.reason),
+        heldAt: clean(row.held_at) || null,
+      };
+    }).filter((entry) => entry.userId);
+    setQuarantine({ available: true, entries });
+    setQuarantineState("ready");
+  }, []);
+
+  useEffect(() => {
+    void loadQuarantine();
+  }, [loadQuarantine]);
 
   // Panic flips (from this page, Home, or the shell button) re-read the
   // whole page state so raid/quarantine/settings stay truthful too.
@@ -189,7 +218,6 @@ export default function ProtectionClient({ initialAntiNuke, initialSpamGuard, in
         const live = json.live as ProtectionLiveState;
         setSettings(live.settings);
         setRaid(live.raid);
-        setQuarantine(live.quarantine);
       }
       setStatus((prev) => ({ ...prev, [key]: "Saved — this is what the bot is running now." }));
     } catch (err) {
@@ -242,7 +270,7 @@ export default function ProtectionClient({ initialAntiNuke, initialSpamGuard, in
     } else {
       setRowNotes((prev) => ({ ...prev, [entry.userId]: "The bot answered without a restore result — check the member's roles in Discord." }));
     }
-    await refetch();
+    await loadQuarantine();
   }
 
   const honeypotOn = Boolean(settings.honeypotChannelId);
@@ -620,11 +648,14 @@ export default function ProtectionClient({ initialAntiNuke, initialSpamGuard, in
             </div>
             <span className="ds-tag">{heldCount} held</span>
           </div>
-          {!quarantine.available ? (
+          {quarantineState === "loading" ? (
+            <p className="ds-prot-note">Asking the bot for the held list…</p>
+          ) : quarantineState === "unavailable" || !quarantine.available ? (
             <p className="ds-prot-note">
-              The quarantine list isn&apos;t readable from the dashboard right now — the bot&apos;s quarantine table
-              didn&apos;t answer. Nothing is hidden: restores still work from the <strong>Restore Roles</strong>{" "}
-              button on the incident post in Discord, which runs the same restore.
+              The quarantine list isn&apos;t readable from the dashboard right now — the held list lives in the
+              bot&apos;s own database and the bot didn&apos;t answer. Nothing is hidden: restores still work from
+              the <strong>Restore Roles</strong> button on the incident post in Discord, which runs the same
+              restore the dashboard uses.
             </p>
           ) : quarantine.entries.length === 0 ? (
             <p className="ds-prot-note">Nobody is held right now. When anti-nuke containment strips a member&apos;s roles, they land here with their roles saved.</p>

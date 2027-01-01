@@ -17,6 +17,7 @@ import {
 import {
   queuePanicEngage,
   queuePanicLift,
+  queueQuarantineList,
   queueQuarantineRestore,
   queueRaidEngage,
   queueRaidLift,
@@ -210,6 +211,7 @@ export async function POST(request: Request) {
         if (!userId) throw new Error("Missing userId");
         return queueQuarantineRestore({ guildId, userId, requestedBy: actor(session).id });
       },
+      quarantine_list: () => queueQuarantineList({ guildId, requestedBy: actor(session).id }),
     };
     const queue = commandScopes[scope];
     if (queue) {

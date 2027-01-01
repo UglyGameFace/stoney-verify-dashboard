@@ -1,4 +1,3 @@
-import { createServerSupabase } from "@/lib/supabase-server";
 import { cfgBool, cfgString, type GuildConfig } from "@/lib/guildConfig";
 import { discordBotFetch } from "@/lib/discord-api";
 
@@ -15,6 +14,11 @@ import { discordBotFetch } from "@/lib/discord-api";
 //   bot's parse_settings defaults + clamps exactly.
 // - Quarantine: public.dank_quarantine_role_saves, the role saves the
 //   bot's AntiNuke containment writes (restored_at null = still held).
+//   That table lives in the bot's own Postgres, NOT in this dashboard's
+//   Supabase project (verified live 2027-01-01: Supabase REST read
+//   returns APIError), so the list is fetched through the bot itself —
+//   the client queues a `quarantine_list` bot_command and reads the
+//   rows from the command result. See ProtectionClient.
 
 export const SECURITY_DEPTH_KEY = "security_depth_v1";
 
@@ -125,59 +129,6 @@ export type QuarantineList = {
   entries: QuarantineEntry[];
 };
 
-/** Pending (unrestored) quarantine role saves for one guild. */
-export async function listQuarantine(guildId: string): Promise<QuarantineList> {
-  const gid = String(guildId || "").trim();
-  if (!gid) return { available: false, entries: [] };
-  const supabase = createServerSupabase();
-  try {
-    const { data, error } = await supabase
-      .from("dank_quarantine_role_saves")
-      .select("user_id, role_ids, reason, created_at")
-      .eq("guild_id", gid)
-      .is("restored_at", null)
-      .order("created_at", { ascending: false })
-      .limit(100);
-    if (error) return { available: false, entries: [] };
-    const rows = Array.isArray(data) ? data : [];
-    const entries: QuarantineEntry[] = rows.map((row) => {
-      const record = row as Record<string, unknown>;
-      const roleIds = Array.isArray(record.role_ids) ? record.role_ids : [];
-      return {
-        userId: String(record.user_id ?? ""),
-        username: null,
-        roleCount: roleIds.length,
-        reason: String(record.reason ?? "").trim(),
-        heldAt: record.created_at ? String(record.created_at) : null,
-      };
-    });
-    // Best-effort name lookup from the bot's member table; a missing name
-    // never blocks the list (the ID is the truth the bot restores by).
-    if (entries.length) {
-      try {
-        const { data: members, error: memberError } = await supabase
-          .from("guild_members")
-          .select("*")
-          .eq("guild_id", gid)
-          .in("user_id", entries.map((entry) => entry.userId));
-        if (!memberError && Array.isArray(members)) {
-          const byId = new Map<string, string>();
-          for (const member of members as Record<string, unknown>[]) {
-            const name = String(member.display_name || member.username || member.global_name || "").trim();
-            if (name) byId.set(String(member.user_id ?? ""), name);
-          }
-          for (const entry of entries) entry.username = byId.get(entry.userId) || null;
-        }
-      } catch {
-        /* names are decoration; the list stands without them */
-      }
-    }
-    return { available: true, entries };
-  } catch {
-    return { available: false, entries: [] };
-  }
-}
-
 export type GuildTextChannel = { id: string; name: string };
 
 /** Text channels for the honeypot picker, via the bot token. */
@@ -208,12 +159,15 @@ export type ProtectionLiveState = {
 };
 
 export async function getProtectionLiveState(guildId: string, config: GuildConfig): Promise<ProtectionLiveState> {
-  const [quarantine, channels] = await Promise.all([listQuarantine(guildId), listGuildTextChannels(guildId)]);
+  const channels = await listGuildTextChannels(guildId);
   return {
     panic: panicFromConfig(config),
     raid: raidFromConfig(config),
     settings: securityDepthFromConfig(config),
-    quarantine,
+    // Loaded by the client through the bot (quarantine_list command);
+    // available=false here only means "not loaded yet", and the client
+    // replaces it — or shows exactly why the list stays bot-side.
+    quarantine: { available: false, entries: [] },
     channels,
   };
 }
