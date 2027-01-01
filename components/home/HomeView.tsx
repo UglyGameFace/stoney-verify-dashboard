@@ -1,12 +1,15 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import HomeLeaderboardCard from "./HomeLeaderboardCard";
+import HomeMembersStat from "./HomeMembersStat";
 import HomeMessagesCard from "./HomeMessagesCard";
 
 // The revamped Home (guild overview), built to the approved mockup.
 // Desktop order: hero → stats → messages + needs-you → protection +
 // leaderboard. Mobile order (CSS grid areas in app/ds.css): needs-you →
-// stats → protection → messages → leaderboard, hero hidden. Every number
+// stats → protection → messages → leaderboard, hero hidden — except
+// when the queue is clear, when the calm queue line goes last on
+// mobile (see .ds-home-queue-clear in app/ds.css). Every number
 // here is real data passed in by the page; anything the dashboard cannot
 // read yet renders the designed empty state instead of an invented figure.
 
@@ -40,6 +43,9 @@ export type HomeData = {
   heroTagTone: "on" | "warn" | "ghost";
   heroLine: string;
   stats: HomeStat[];
+  /** Members stat is rendered by HomeMembersStat (live bot snapshot). */
+  membersHref: string;
+  membersDelta: string;
   needs: HomeNeed[];
   ticketTotal: number | null;
   needsQueueHref: string;
@@ -64,8 +70,11 @@ export default function HomeView({ data }: { data: HomeData }) {
         </div>
       </section>
 
-      {/* stats */}
+      {/* stats — Members leads, loaded client-side from the bot's
+          members_snapshot (the Members tab's source), never the
+          guild_members mirror count */}
       <section className="ds-home-stats ds-stats" aria-label="Server numbers">
+        <HomeMembersStat href={data.membersHref} delta={data.membersDelta} />
         {data.stats.map((stat) => {
           const body = (
             <>
@@ -91,21 +100,22 @@ export default function HomeView({ data }: { data: HomeData }) {
           card loads client-side so Home never waits on the bot */}
       <HomeMessagesCard />
 
-      {/* needs you */}
-      <section className="ds-home-needs ds-card ds-needs" aria-label="Needs you">
-        <div className="ds-card-head">
-          <div>
-            <h3 className="ds-card-title">Needs you</h3>
-            {data.ticketTotal !== null && data.ticketTotal > 0 ? (
+      {/* needs you — the titled box only exists when there is actually
+          something waiting. A clear (or unreadable) queue collapses to
+          one calm line with a plain link: no card, no primary button,
+          and CSS moves it last on mobile instead of leading with it. */}
+      {data.ticketTotal !== null && data.ticketTotal > 0 ? (
+        <section className="ds-home-needs ds-card ds-needs" aria-label="Needs you">
+          <div className="ds-card-head">
+            <div>
+              <h3 className="ds-card-title">Needs you</h3>
               <div className="ds-card-sub">
                 {data.ticketTotal > data.needs.length ? `Showing ${data.needs.length} of ` : ""}
                 {data.ticketTotal} active ticket{data.ticketTotal === 1 ? "" : "s"}
               </div>
-            ) : null}
+            </div>
           </div>
-        </div>
-        {data.needs.length ? (
-          data.needs.map((need) => (
+          {data.needs.map((need) => (
             <div key={need.id} className="ds-need-row">
               <div className="ds-need-copy">
                 <div className="ds-need-title">{need.title}</div>
@@ -115,16 +125,21 @@ export default function HomeView({ data }: { data: HomeData }) {
                 Open
               </Link>
             </div>
-          ))
-        ) : (
+          ))}
+          <Link href={data.needsQueueHref} className="ds-btn primary ds-needs-queue-btn">
+            View ticket queue
+          </Link>
+        </section>
+      ) : (
+        <section className="ds-home-needs ds-home-queue-clear" aria-label="Ticket queue">
           <p className="ds-empty-note">
-            {data.ticketTotal === null ? "Couldn’t load tickets. Check the queue." : "No open tickets."}
+            {data.ticketTotal === null
+              ? "Couldn’t load tickets just now. "
+              : "Queue clear — no open tickets. "}
+            <Link href={data.needsQueueHref}>View ticket queue</Link>
           </p>
-        )}
-        <Link href={data.needsQueueHref} className="ds-btn primary ds-needs-queue-btn">
-          View ticket queue
-        </Link>
-      </section>
+        </section>
+      )}
 
       {/* protection right now */}
       <section className="ds-home-prot ds-card" aria-label="Protection right now">

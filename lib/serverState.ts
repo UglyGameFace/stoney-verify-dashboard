@@ -114,6 +114,15 @@ export function setupFromConfig(config: GuildConfig, hasConfigRow: boolean): Set
 
 export type MemberCounts = { tracked: number | null; verified: number | null; unverified: number | null };
 
+// WARNING: these counts come from the Supabase guild_members MIRROR —
+// members the bot has synced — not from Discord's live roster, so
+// `tracked` is not the server's member total and drifts whenever sync
+// or leave-reconciliation lags. Never display it as a total member
+// count: Home's Members stat uses the bot's members_snapshot instead
+// (the Members tab's source). The only remaining consumer is the
+// Verification page, where the figure is explicitly labelled
+// "Members tracked" and the verified/unverified split has no other
+// server-side source.
 export async function memberCounts(guildId: string, config: GuildConfig): Promise<MemberCounts> {
   const supabase = createServerSupabase();
   const out: MemberCounts = { tracked: null, verified: null, unverified: null };

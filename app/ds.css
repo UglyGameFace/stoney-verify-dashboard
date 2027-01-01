@@ -974,6 +974,19 @@ body:has(.ds-shell) .quick-appearance-dock {
     "lead";
 }
 
+/* Queue clear: the calm one-line state is not an attention box, so on
+   mobile it drops to the bottom instead of leading the page. */
+@media (max-width: 1023px) {
+  .ds-home:has(> .ds-home-queue-clear) {
+    grid-template-areas:
+      "stats"
+      "prot"
+      "chart"
+      "lead"
+      "needs";
+  }
+}
+
 .ds-home-hero { display: none; }
 .ds-home .ds-mono, .ds-home .ds-need-meta, .ds-home .ds-card-sub { color: var(--ds-mut); }
 .ds-home > *, .ds-stat { min-width: 0; overflow-wrap: anywhere; }

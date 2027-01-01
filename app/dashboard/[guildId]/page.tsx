@@ -9,7 +9,7 @@ import { getServerOverview } from "@/lib/serverState";
 import { countRows, dashboardSummary, homeTickets } from "@/lib/dashboardSummary";
 import { createServerSupabase } from "@/lib/supabase-server";
 import { readUserDashboard, viewerFromSession } from "@/lib/userDashboard";
-import { raidFromConfig, securityDepthFromConfig } from "@/lib/protectionLive";
+import { panicFromConfig, raidFromConfig, securityDepthFromConfig } from "@/lib/protectionLive";
 
 type DashboardPayload = Record<string, unknown>;
 
@@ -188,10 +188,9 @@ async function buildHomeData(session: DashboardAuthSession, guildId: string) {
   const count = (table: string) => db.from(table).select("*", { count: "exact", head: true }).eq("guild_id", guildId);
   const overviewRead = getServerOverview(guildId).catch(() => null);
   const ticketsRead = homeTickets(guildId);
-  const [overview, tickets, tracked, joinsThisWeek, warnsToday, summary] = await Promise.all([
+  const [overview, tickets, joinsThisWeek, warnsToday, summary] = await Promise.all([
     overviewRead,
     ticketsRead,
-    countRows(count("guild_members")),
     countRows(count("member_joins").gte("joined_at", since(7))),
     countRows(count("warns").gte("created_at", since(1))),
     dashboardSummary(session, { tickets: ticketsRead, config: overviewRead.then(value => value?.config ?? null) }),
@@ -205,20 +204,42 @@ async function buildHomeData(session: DashboardAuthSession, guildId: string) {
     : tickets.total > tickets.rows.length ? "View queue"
     : unclaimed ? `${unclaimed} unclaimed` : "All claimed";
 
+  // Same live protection read the Protection page uses (Slice 2): raid,
+  // panic and security-depth state parsed from this guild's config by
+  // the exact functions behind getProtectionLiveState — no second
+  // source. Computed before the headline because active panic/raid is
+  // one of the only things that may call for a look.
+  const raid = overview ? raidFromConfig(overview.config) : null;
+  const panic = overview ? panicFromConfig(overview.config) : null;
+  const secDepth = overview ? securityDepthFromConfig(overview.config) : null;
+  const honeypotOn = Boolean(secDepth?.honeypotChannelId);
+
+  // Setup reads as complete when the setup flow's own flag is set OR
+  // the core pieces it exists to configure are all actually in place —
+  // never from the setup_completed flag alone, so a fully configured
+  // server that never ticked the flag doesn't wear a permanent warn.
+  const setupDone = Boolean(
+    overview?.setup.setupCompleted ||
+      (overview?.setup.verifyChannelSet && overview?.setup.verifiedRoleSet && overview?.setup.unverifiedRoleSet)
+  );
   const heroTag = !overview
     ? { heroTagLabel: "Live state unavailable", heroTagTone: "ghost" as const }
-    : overview.setup.setupCompleted
+    : setupDone
       ? { heroTagLabel: "All systems live", heroTagTone: "on" as const }
       : overview.setup.hasConfigRow
         ? { heroTagLabel: "Setup in progress", heroTagTone: "warn" as const }
         : { heroTagLabel: "Setup not started", heroTagTone: "warn" as const };
 
-  const protectionOn = Boolean(overview?.antiNuke.enabled && overview?.spamGuard.enabled);
+  // "Needs a look" is reserved for something actively happening:
+  // panic engaged, a raid in progress, or an unclaimed ticket waiting
+  // over 30 minutes. Anti-nuke or SpamGuard being deliberately off is
+  // a configuration choice, not an incident, and reads neutral.
+  const needsLook = Boolean(panic?.active || raid?.active || waitingOver30 > 0);
   const headline = !overview
     ? `${greetingWord()} — ${serverName}.`
-    : protectionOn
-      ? `${greetingWord()} — ${serverName} is calm.`
-      : `${greetingWord()} — ${serverName} needs a look.`;
+    : needsLook
+      ? `${greetingWord()} — ${serverName} needs a look.`
+      : `${greetingWord()} — ${serverName} is calm.`;
 
   const heroLine = !overview
     ? "Live server state couldn't be loaded just now — every page in the sidebar still works."
@@ -227,13 +248,6 @@ async function buildHomeData(session: DashboardAuthSession, guildId: string) {
         overview.antiNuke.enabled ? "anti-nuke is on" : "anti-nuke is off",
         overview.spamGuard.enabled ? "SpamGuard is on" : "SpamGuard is off",
       ].join(" · ") + ".";
-
-  // Same live protection read the Protection page uses (Slice 2): raid and
-  // security-depth state parsed from this guild's config by the exact
-  // functions behind getProtectionLiveState — no second source.
-  const raid = overview ? raidFromConfig(overview.config) : null;
-  const secDepth = overview ? securityDepthFromConfig(overview.config) : null;
-  const honeypotOn = Boolean(secDepth?.honeypotChannelId);
 
   const protectionRows: HomeProtectionRow[] = !overview
     ? [{ name: "Protection state", note: "Live state couldn't be loaded just now.", tagLabel: "Unavailable", tagTone: "ghost" }]
@@ -270,7 +284,9 @@ async function buildHomeData(session: DashboardAuthSession, guildId: string) {
             : secDepth?.raidModeEnabled
               ? "Auto-start on RaidGuard alert"
               : undefined,
-          tagLabel: raid?.active ? "On" : "Off",
+          // Inactive raid mode is the normal standby state, not a
+          // protection switched off — label it neutrally.
+          tagLabel: raid?.active ? "On" : "Standby",
           tagTone: raid?.active ? "warn" : "ghost",
           extraOnMobile: true,
         },
@@ -278,7 +294,8 @@ async function buildHomeData(session: DashboardAuthSession, guildId: string) {
           name: "Quarantines",
           note: "Actions recorded by the bot",
           tagLabel: String(overview.stats.quarantines),
-          tagTone: overview.stats.quarantines > 0 ? "warn" : "ghost",
+          // Historical action count, not a live alert — always neutral.
+          tagTone: "ghost",
         },
       ];
 
@@ -287,18 +304,13 @@ async function buildHomeData(session: DashboardAuthSession, guildId: string) {
     headline,
     ...heroTag,
     heroLine,
+    // The Members stat is NOT in this array: HomeMembersStat renders it
+    // client-side from the bot's members_snapshot (the Members tab's
+    // source). The guild_members mirror count that used to sit here
+    // only counts bot-synced rows and drifts from the real total.
+    membersHref: `${base}/members`,
+    membersDelta: joinsThisWeek > 0 ? `+${joinsThisWeek} joined this week` : "From the bot's live roster",
     stats: [
-      {
-        key: "Members",
-        value: tracked !== null ? String(tracked) : "—",
-        delta:
-          tracked === null
-            ? "Member count isn't available right now"
-            : joinsThisWeek > 0
-              ? `+${joinsThisWeek} joined this week`
-              : "Tracked by Dank Shield",
-        href: `${base}/members`,
-      },
       {
         key: "Online now",
         value: "—",
