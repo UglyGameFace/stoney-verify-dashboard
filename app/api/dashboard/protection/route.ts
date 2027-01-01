@@ -7,6 +7,20 @@ import {
 import { patchGuildConfig, readGuildConfig } from "@/lib/guildConfig";
 import { antiNukeFromConfig } from "@/lib/serverState";
 import { readSpamGuardSettings, saveSpamGuardSettings, SPAM_MODES, type SpamGuardSettings } from "@/lib/spamGuard";
+import {
+  getProtectionLiveState,
+  securityDepthFromConfig,
+  securityDepthToConfig,
+  SECURITY_DEPTH_KEY,
+  type SecurityDepthSettings,
+} from "@/lib/protectionLive";
+import {
+  queuePanicEngage,
+  queuePanicLift,
+  queueQuarantineRestore,
+  queueRaidEngage,
+  queueRaidLift,
+} from "@/lib/botCommands";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -58,7 +72,8 @@ export async function GET() {
     }
     const { config } = await readGuildConfig(guildId);
     const spamGuard = await readSpamGuardSettings(guildId);
-    return dashboardAuthJson({ ok: true, guildId, antiNuke: antiNukeFromConfig(config), spamGuard }, 200, session);
+    const live = await getProtectionLiveState(guildId, config);
+    return dashboardAuthJson({ ok: true, guildId, antiNuke: antiNukeFromConfig(config), spamGuard, live }, 200, session);
   } catch (error) {
     return dashboardAuthErrorJson(error, session);
   }
@@ -142,6 +157,64 @@ export async function POST(request: Request) {
         return dashboardAuthJson({ ok: false, error: result.error || "SpamGuard save failed.", error_code: "spamguard_save_failed" }, 502, session);
       }
       return dashboardAuthJson({ ok: true, guildId, spamGuard: result.settings }, 200, session);
+    }
+
+    if (scope === "security") {
+      // Security-depth settings (panic automation, acting raid mode,
+      // honeypot) — one object in the guild config, merged field by
+      // field over the bot's current settings and written whole, then
+      // read back so the page shows what the bot will run.
+      const { config } = await readGuildConfig(guildId);
+      const next: SecurityDepthSettings = { ...securityDepthFromConfig(config) };
+      const panicAuto = boolField(patch, "panicAutoTrigger");
+      if (panicAuto !== undefined) next.panicAutoTrigger = panicAuto;
+      const liftRaw = Number(patch.panicAutoLiftMinutes);
+      if (Number.isFinite(liftRaw)) {
+        const lift = Math.trunc(liftRaw);
+        next.panicAutoLiftMinutes = lift <= 0 ? 0 : Math.min(240, lift);
+      }
+      const raidEnabled = boolField(patch, "raidModeEnabled");
+      if (raidEnabled !== undefined) next.raidModeEnabled = raidEnabled;
+      const raidAge = intField(patch, "raidMinAccountAgeDays", 1, 90);
+      if (raidAge !== undefined) next.raidMinAccountAgeDays = raidAge;
+      const raidDuration = intField(patch, "raidDurationMinutes", 5, 240);
+      if (raidDuration !== undefined) next.raidDurationMinutes = raidDuration;
+      if ("honeypotChannelId" in patch) {
+        const channelId = clean(patch.honeypotChannelId);
+        next.honeypotChannelId = /^\d+$/.test(channelId) ? channelId : "";
+      }
+      const honeypotAction = clean(patch.honeypotAction).toLowerCase();
+      if (honeypotAction === "timeout" || honeypotAction === "kick") next.honeypotAction = honeypotAction;
+      const honeypotTimeout = intField(patch, "honeypotTimeoutMinutes", 1, 40320);
+      if (honeypotTimeout !== undefined) next.honeypotTimeoutMinutes = honeypotTimeout;
+      const result = await patchGuildConfig(guildId, { [SECURITY_DEPTH_KEY]: securityDepthToConfig(next) });
+      if (!result.ok) {
+        return dashboardAuthJson({ ok: false, error: result.error || "Security settings save failed.", error_code: "config_save_failed" }, 502, session);
+      }
+      const after = await readGuildConfig(guildId);
+      const live = await getProtectionLiveState(guildId, after.config);
+      return dashboardAuthJson({ ok: true, guildId, live }, 200, session);
+    }
+
+    // Bot-command scopes: panic, raid and quarantine restore change
+    // Discord-side state, so they are queued for the bot's command
+    // worker, which runs the bot's own functions. The client polls
+    // /api/bot-commands/<id> and then re-reads this route's GET.
+    const commandScopes: Record<string, () => Promise<{ id: string }>> = {
+      panic_engage: () => queuePanicEngage({ guildId, actorId: actor(session).id, actorName: actor(session).name }),
+      panic_lift: () => queuePanicLift({ guildId, actorId: actor(session).id, actorName: actor(session).name }),
+      raid_engage: () => queueRaidEngage({ guildId, actorId: actor(session).id, actorName: actor(session).name }),
+      raid_lift: () => queueRaidLift({ guildId, actorId: actor(session).id, actorName: actor(session).name }),
+      quarantine_restore: () => {
+        const userId = clean(patch.userId);
+        if (!userId) throw new Error("Missing userId");
+        return queueQuarantineRestore({ guildId, userId, requestedBy: actor(session).id });
+      },
+    };
+    const queue = commandScopes[scope];
+    if (queue) {
+      const command = await queue();
+      return dashboardAuthJson({ ok: true, guildId, commandId: command.id, action: scope }, 202, session);
     }
 
     return dashboardAuthJson({ ok: false, error: "Unknown settings scope.", error_code: "unknown_scope" }, 400, session);

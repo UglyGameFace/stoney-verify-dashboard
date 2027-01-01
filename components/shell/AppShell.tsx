@@ -12,6 +12,7 @@ import {
   routeGuildId,
   type NavDestination,
 } from "@/components/shell/navModel";
+import { PanicBanner, PanicProvider, usePanic } from "@/components/shell/PanicControl";
 import {
   AlertTriangleIcon,
   ChevronRightIcon,
@@ -53,6 +54,15 @@ function initials(name: string): string {
 }
 
 export default function AppShell({ children, guildId: guildIdProp }: { children: ReactNode; guildId?: string }) {
+  return (
+    <PanicProvider guildId={clean(guildIdProp)}>
+      <ShellInner guildIdProp={guildIdProp}>{children}</ShellInner>
+    </PanicProvider>
+  );
+}
+
+function ShellInner({ children, guildIdProp }: { children: ReactNode; guildIdProp?: string }) {
+  const { openDialog: openPanicDialog } = usePanic();
   const pathname = usePathname() || "/";
   const pathGuildId = routeGuildId(pathname);
   const guildId = clean(guildIdProp) || pathGuildId;
@@ -68,7 +78,6 @@ export default function AppShell({ children, guildId: guildIdProp }: { children:
   const [avatarUrl, setAvatarUrl] = useState("");
   const [avatarInitial, setAvatarInitial] = useState("O");
   const [moreOpen, setMoreOpen] = useState(false);
-  const [panicOpen, setPanicOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchFocus, setSearchFocus] = useState(false);
   const searchRef = useRef<HTMLDivElement | null>(null);
@@ -82,7 +91,6 @@ export default function AppShell({ children, guildId: guildIdProp }: { children:
 
   useEffect(() => {
     setMoreOpen(false);
-    setPanicOpen(false);
     setSearchQuery("");
     setSearchFocus(false);
   }, [pathname]);
@@ -91,7 +99,6 @@ export default function AppShell({ children, guildId: guildIdProp }: { children:
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setMoreOpen(false);
-        setPanicOpen(false);
         setSearchFocus(false);
       }
     };
@@ -361,7 +368,7 @@ export default function AppShell({ children, guildId: guildIdProp }: { children:
                 ) : null}
               </div>
             ) : null}
-            <button type="button" className="ds-panic-btn" onClick={() => setPanicOpen(true)}>
+            <button type="button" className="ds-panic-btn" onClick={openPanicDialog}>
               <AlertTriangleIcon size={15} />
               Panic mode
             </button>
@@ -383,13 +390,14 @@ export default function AppShell({ children, guildId: guildIdProp }: { children:
             </Link>
           )}
           <div className="ds-mobilebar-right">
-            <button type="button" className="ds-panic-icon-btn" onClick={() => setPanicOpen(true)} aria-label="Panic mode">
+            <button type="button" className="ds-panic-icon-btn" onClick={openPanicDialog} aria-label="Panic mode">
               <AlertTriangleIcon size={18} />
             </button>
             {avatar}
           </div>
         </header>
 
+        <PanicBanner />
         <main className="ds-content">{children}</main>
       </div>
 
@@ -464,24 +472,6 @@ export default function AppShell({ children, guildId: guildIdProp }: { children:
         </button>
       </div>
 
-      {/* ------------------------------------------------ panic dialog */}
-      {panicOpen ? (
-        <div className="ds-dialog-scrim" onClick={() => setPanicOpen(false)}>
-          <div className="ds-dialog" role="alertdialog" aria-modal="true" aria-labelledby="ds-panic-title" onClick={(event) => event.stopPropagation()}>
-            <h2 id="ds-panic-title">Start panic mode?</h2>
-            <p>
-              Panic mode locks all channels, pauses new joins, and pings staff. It is not connected to this
-              dashboard yet — the working panic control lands with the Protection page in this revamp. Until
-              then, run it from the bot in Discord: <strong>/dank → Protection → Panic mode</strong>.
-            </p>
-            <div className="ds-dialog-actions">
-              <button type="button" className="ds-btn primary" onClick={() => setPanicOpen(false)}>
-                Got it
-              </button>
-            </div>
-          </div>
-        </div>
-      ) : null}
     </div>
   );
 }

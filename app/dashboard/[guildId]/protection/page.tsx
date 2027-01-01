@@ -1,7 +1,10 @@
 import { resolveStaffPage } from "@/lib/pageGuard";
-import { StaffShell, StaffPageGate, PageHeader } from "@/components/dashboard/GuildPageShell";
-import ProtectionSettingsClient from "@/components/dashboard/ProtectionSettingsClient";
+import { StaffPageGate } from "@/components/dashboard/GuildPageShell";
+import AppShell from "@/components/shell/AppShell";
+import ProtectionClient from "@/components/dashboard/ProtectionClient";
 import { getServerOverview } from "@/lib/serverState";
+import { readGuildConfig } from "@/lib/guildConfig";
+import { getProtectionLiveState } from "@/lib/protectionLive";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -14,15 +17,16 @@ export default async function ProtectionPage({ params }: PageProps) {
   const gate = <StaffPageGate resolution={resolution} routeGuildId={guildId} />;
   if (resolution.kind !== "ok") return gate;
 
-  const overview = await getServerOverview(guildId);
+  const [overview, { config }] = await Promise.all([getServerOverview(guildId), readGuildConfig(guildId)]);
+  const live = await getProtectionLiveState(guildId, config);
   return (
-    <StaffShell>
-      <PageHeader
-        eyebrow="Protection"
-        title="Protection settings"
-        copy="Anti-nuke and SpamGuard for this server. What you save here is written into the same settings the bot reads — give it a few seconds and Discord and this page agree."
+    <AppShell guildId={guildId}>
+      <ProtectionClient
+        guildId={guildId}
+        initialAntiNuke={overview.antiNuke}
+        initialSpamGuard={overview.spamGuard}
+        initialLive={live}
       />
-      <ProtectionSettingsClient initialAntiNuke={overview.antiNuke} initialSpamGuard={overview.spamGuard} />
-    </StaffShell>
+    </AppShell>
   );
 }

@@ -19,7 +19,12 @@ export type BotCommandAction =
   | "sync_role_members"
   | "sync_active_tickets"
   | "sync_single_ticket"
-  | "portal_ticket_reply";
+  | "portal_ticket_reply"
+  | "panic_engage"
+  | "panic_lift"
+  | "raid_engage"
+  | "raid_lift"
+  | "quarantine_restore";
 
 export type BotCommandRow = {
   id: string;
@@ -381,6 +386,66 @@ export async function queuePortalTicketReply(input: {
     input.requestedBy ?? userId,
     input.guildId
   );
+}
+
+// Protection commands (revamp Slice 2). The bot's command worker runs
+// its own panic/raid/quarantine functions for these — the dashboard
+// never writes panic or raid state directly.
+export async function queuePanicEngage(input: {
+  guildId?: string | null;
+  actorId?: string | null;
+  actorName?: string | null;
+}) {
+  return insertCommand(
+    "panic_engage",
+    { actor_name: normalizeNullable(input.actorName) },
+    input.actorId,
+    input.guildId
+  );
+}
+
+export async function queuePanicLift(input: {
+  guildId?: string | null;
+  actorId?: string | null;
+  actorName?: string | null;
+}) {
+  return insertCommand(
+    "panic_lift",
+    { actor_name: normalizeNullable(input.actorName) },
+    input.actorId,
+    input.guildId
+  );
+}
+
+export async function queueRaidEngage(input: {
+  guildId?: string | null;
+  actorId?: string | null;
+  actorName?: string | null;
+}) {
+  return insertCommand(
+    "raid_engage",
+    { actor_name: normalizeNullable(input.actorName) },
+    input.actorId,
+    input.guildId
+  );
+}
+
+export async function queueRaidLift(input: {
+  guildId?: string | null;
+  actorId?: string | null;
+  actorName?: string | null;
+}) {
+  return insertCommand("raid_lift", { actor_name: normalizeNullable(input.actorName) }, input.actorId, input.guildId);
+}
+
+export async function queueQuarantineRestore(input: {
+  guildId?: string | null;
+  userId: string;
+  requestedBy?: string | null;
+}) {
+  const userId = normalizeString(input.userId);
+  if (!userId) throw new Error("Missing userId");
+  return insertCommand("quarantine_restore", { user_id: userId }, input.requestedBy, input.guildId);
 }
 
 export async function getBotCommand(commandId: string): Promise<BotCommandRow | null> {
