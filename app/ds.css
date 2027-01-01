@@ -3542,3 +3542,276 @@ button.ds-only-mobile { display: inline-flex; }
   outline: 2px solid var(--ds-lime2);
   outline-offset: 2px;
 }
+
+/* Embed Studio editor (/embeds). Layout follows the revamp shell:
+   form and preview side by side on desktop, stacked on mobile with
+   the preview card after the form card. The preview mimics Discord's
+   own embed rendering closely enough to judge a post before it goes
+   out: color bar, author row, field grid, thumbnail, image, footer. */
+.ds-emb-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.ds-emb-h {
+  margin: 0 0 10px;
+  font-size: 17px;
+  font-weight: 800;
+}
+.ds-emb-h3 {
+  margin: 18px 0 8px;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--ds-lime2);
+}
+.ds-emb-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+@media (max-width: 900px) {
+  .ds-emb-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.ds-emb-note {
+  color: var(--ds-mut);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.ds-emb-code {
+  color: var(--ds-lime2);
+  margin-right: 6px;
+}
+.ds-emb-count {
+  margin: 14px 0 0;
+  font-size: 13px;
+  color: var(--ds-mut);
+}
+.ds-emb-count.over {
+  color: #ff8a7a;
+  font-weight: 700;
+}
+.ds-emb-librow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.ds-emb-list {
+  list-style: none;
+  margin: 0 0 6px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ds-emb-item {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--ds-panel2);
+  border: 1px solid var(--ds-line);
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+.ds-emb-item-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.ds-emb-item-main strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ds-emb-item-sub {
+  color: var(--ds-mut);
+  font-size: 12.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ds-emb-item-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.ds-emb-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.ds-emb-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ds-emb-inline {
+  display: flex;
+  gap: 10px;
+  align-items: end;
+  flex-wrap: wrap;
+}
+.ds-emb-grow {
+  flex: 1 1 180px;
+}
+.ds-emb-check {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 13.5px;
+  padding-bottom: 8px;
+}
+.ds-emb-fieldrow {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.ds-emb-fieldrow input[type="text"],
+.ds-emb-fieldrow input:not([type]) {
+  flex: 1 1 140px;
+}
+.ds-emb-chipwrap {
+  display: inline-flex;
+  gap: 4px;
+}
+.ds-emb-preview {
+  background: #1e1f22;
+  border-radius: 12px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ds-emb-pv-content {
+  margin: 0;
+  color: #e6e9ec;
+  font-size: 14.5px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.ds-emb-pv-embed {
+  background: #2b2d31;
+  border-left: 4px solid #5865f2;
+  border-radius: 6px;
+  padding: 12px 14px;
+  display: flex;
+  gap: 12px;
+}
+.ds-emb-pv-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ds-emb-pv-author {
+  margin: 0;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  color: #f2f3f5;
+  font-size: 13px;
+  font-weight: 700;
+}
+.ds-emb-pv-authoricon {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.ds-emb-pv-title {
+  margin: 0;
+  color: #f2f3f5;
+  font-size: 15.5px;
+  font-weight: 800;
+  word-break: break-word;
+}
+.ds-emb-pv-title a {
+  color: #7cc4ff;
+  text-decoration: none;
+}
+.ds-emb-pv-desc {
+  margin: 0;
+  color: #d7dae0;
+  font-size: 14px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.ds-emb-pv-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+}
+.ds-emb-pv-field {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+.ds-emb-pv-field.inline {
+  flex: 1 1 28%;
+}
+.ds-emb-pv-fieldname {
+  margin: 0 0 2px;
+  color: #f2f3f5;
+  font-size: 13px;
+  font-weight: 800;
+  word-break: break-word;
+}
+.ds-emb-pv-fieldvalue {
+  margin: 0;
+  color: #d7dae0;
+  font-size: 13.5px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.ds-emb-pv-image {
+  max-width: 100%;
+  border-radius: 8px;
+  margin-top: 4px;
+}
+.ds-emb-pv-thumb {
+  width: 80px;
+  height: 80px;
+  border-radius: 8px;
+  object-fit: cover;
+  flex: 0 0 auto;
+}
+.ds-emb-pv-footer {
+  margin: 2px 0 0;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  color: #b9bec7;
+  font-size: 12px;
+}
+.ds-emb-pv-footericon {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.ds-emb-pv-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ds-emb-pv-linkbtn {
+  background: #4e5058;
+  color: #f2f3f5;
+  border-radius: 6px;
+  padding: 7px 14px;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.ds-emb-pv-linkbtn.role {
+  background: #3d5a34;
+}

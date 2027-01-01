@@ -566,8 +566,22 @@ export function embedLibraryFromConfig(config: Record<string, unknown>): EmbedLi
     const names = Object.entries(bucket)
       .map(([id, item]) => {
         if (isRecord(item)) {
-          const named = clean(item.name) || clean(item.title) || clean((item.project as Record<string, unknown> | undefined)?.title);
+          const named = clean(item.name) || clean(item.title);
           if (named) return named;
+          // Drafts are keyed by the owning staff member's Discord ID
+          // and carry their title inside the project (message text
+          // first, else the first embed's title) — show that instead
+          // of the raw ID. (The full library lives behind the bot's
+          // storage helpers; this config read is only the summary.
+          // The editor page reads the real library through the bot.)
+          const project = item.project as Record<string, unknown> | undefined;
+          if (isRecord(project)) {
+            const content = clean(project.content).split("\n")[0];
+            if (content) return content.slice(0, 80);
+            const embeds = Array.isArray(project.embeds) ? project.embeds : [];
+            const first = isRecord(embeds[0]) ? clean(embeds[0].title) : "";
+            if (first) return first.slice(0, 80);
+          }
         }
         return id;
       })
