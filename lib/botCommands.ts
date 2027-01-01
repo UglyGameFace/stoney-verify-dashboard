@@ -142,7 +142,8 @@ async function insertCommand(
   action: BotCommandAction,
   payload: Record<string, Json>,
   requestedBy?: string | null,
-  guildId?: string | null
+  guildId?: string | null,
+  commandId?: string
 ): Promise<BotCommandRow> {
   const sb = getSupabase();
   const resolvedGuildId = resolveGuildId(guildId);
@@ -150,6 +151,7 @@ async function insertCommand(
   const { data, error } = await sb
     .from("bot_commands")
     .insert({
+      ...(commandId ? { id: commandId } : {}),
       guild_id: resolvedGuildId,
       action,
       payload,
@@ -158,6 +160,13 @@ async function insertCommand(
     .select("*")
     .single();
 
+  if (error?.code === "23505" && commandId) {
+    // The same close attempt may be submitted concurrently from multiple
+    // browser sessions. The DB primary key is the arbitration point.
+    const existing = await getBotCommand(commandId);
+    if (existing && existing.guild_id === resolvedGuildId && existing.action === action &&
+        existing.payload.channel_id === payload.channel_id) return existing;
+  }
   if (error || !data) {
     throw new Error(error?.message || "Failed to insert bot command");
   }
@@ -229,6 +238,7 @@ export async function queueCloseTicket(input: {
   reason?: string;
   staffId?: string | null;
   requestedBy?: string | null;
+  commandId?: string;
 }) {
   const channelId = normalizeString(input.channelId);
   if (!channelId) throw new Error("Missing channelId");
@@ -241,7 +251,8 @@ export async function queueCloseTicket(input: {
       staff_id: normalizeNullable(input.staffId),
     },
     input.requestedBy,
-    input.guildId
+    input.guildId,
+    input.commandId
   );
 }
 
