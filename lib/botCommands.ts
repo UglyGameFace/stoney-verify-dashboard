@@ -25,7 +25,8 @@ export type BotCommandAction =
   | "raid_engage"
   | "raid_lift"
   | "quarantine_restore"
-  | "quarantine_list";
+  | "quarantine_list"
+  | "analytics_snapshot";
 
 export type BotCommandRow = {
   id: string;
@@ -454,6 +455,19 @@ export async function queueQuarantineList(input: {
   requestedBy?: string | null;
 }) {
   return insertCommand("quarantine_list", {}, input.requestedBy, input.guildId);
+}
+
+// Analytics snapshot (revamp Slice 3). Read-only: the bot builds the
+// window's aggregates snapshot from its own Postgres and returns it as
+// the command result — the dashboard never reads dank_analytics_*
+// directly (it can't; different database).
+export async function queueAnalyticsSnapshot(input: {
+  guildId?: string | null;
+  days: number;
+  requestedBy?: string | null;
+}) {
+  const days = [7, 30, 90, 365].includes(input.days) ? input.days : 30;
+  return insertCommand("analytics_snapshot", { days }, input.requestedBy, input.guildId);
 }
 
 export async function getBotCommand(commandId: string): Promise<BotCommandRow | null> {
