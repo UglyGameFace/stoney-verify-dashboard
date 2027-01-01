@@ -79,7 +79,7 @@ export const NAV_DESTINATIONS: NavDestination[] = [
     label: "Members",
     group: "Moderation",
     icon: UsersIcon,
-    href: (base) => `${base}/tickets#members`,
+    href: (base) => `${base}/members`,
     inMoreSheet: true,
   },
   {
@@ -141,7 +141,8 @@ export function routeGuildId(pathname: string): string {
 }
 
 /** Which destination is active for a pathname (+ hash for the members tab
- *  of the transitional tickets workspace). */
+ *  of the transitional tickets workspace, which nothing links to any
+ *  more since Slice 7 gave Members its own page). */
 export function activeDestinationKey(pathname: string, hash: string, base: string): string {
   const path = String(pathname || "");
   if (!base) return "";
@@ -149,6 +150,7 @@ export function activeDestinationKey(pathname: string, hash: string, base: strin
   if (path === `${base}/stats`) return "analytics";
   if (path.startsWith(`${base}/protection`)) return "protection";
   if (path.startsWith(`${base}/verification`)) return "verification";
+  if (path.startsWith(`${base}/members`)) return "members";
   if (path === `${base}/tickets`) return hash === "#members" ? "members" : "tickets";
   if (path.startsWith("/tickets/")) return "tickets";
   if (path.startsWith(`${base}/categories`) || path.startsWith(`${base}/forms`)) return "tickets";
