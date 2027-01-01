@@ -3274,3 +3274,193 @@ button.ds-only-mobile { display: inline-flex; }
     font-size: 13px;
   }
 }
+
+/* Design & Content (revamp Slice 9) */
+.ds-dc-wrap {
+  display: grid;
+  gap: 16px;
+  max-width: 1180px;
+}
+
+.ds-dc-head h1 {
+  font-family: var(--ds-font-head);
+  font-size: 26px;
+  margin: 0 0 4px;
+}
+
+.ds-dc-head p {
+  color: var(--ds-dim);
+  margin: 0;
+  max-width: 720px;
+  line-height: 1.5;
+}
+
+.ds-dc-grid {
+  display: grid;
+  gap: 16px;
+  align-items: start;
+}
+
+@media (min-width: 1024px) {
+  .ds-dc-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+/* Phone: the mockup's index cards — summary + Edit, one tool open.
+   Desktop: full forms, summary and Edit button hidden. */
+.ds-dc-summary {
+  display: none;
+  color: var(--ds-dim);
+  font-size: 13px;
+  margin-top: 6px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.ds-dc-edit-btn {
+  display: none;
+  flex: 0 0 auto;
+  min-height: 44px;
+  min-width: 72px;
+}
+
+@media (max-width: 1023.98px) {
+  .ds-dc-summary {
+    display: block;
+  }
+
+  .ds-dc-edit-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .ds-dc-card .ds-dc-body {
+    display: none;
+  }
+
+  .ds-dc-card.open .ds-dc-body {
+    display: block;
+  }
+
+  .ds-dc-card .ds-card-sub {
+    display: none;
+  }
+}
+
+.ds-dc-list {
+  display: grid;
+  gap: 10px;
+  margin: 10px 0;
+}
+
+.ds-dc-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--ds-line);
+  border-radius: 11px;
+  background: var(--ds-panel);
+  font-size: 14px;
+}
+
+.ds-dc-row-main {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ds-dc-row-sub {
+  color: var(--ds-dim);
+  font-size: 12.5px;
+}
+
+.ds-dc-emoji {
+  font-size: 18px;
+  line-height: 1;
+}
+
+.ds-dc-edit-block {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--ds-line);
+  border-radius: 11px;
+  background: var(--ds-panel);
+}
+
+.ds-dc-inline {
+  display: flex;
+  gap: 10px;
+  align-items: end;
+  flex-wrap: wrap;
+}
+
+.ds-dc-grow {
+  flex: 1 1 180px;
+}
+
+.ds-dc-cooldown {
+  flex: 0 1 130px;
+}
+
+.ds-dc-emoji-field {
+  flex: 0 1 110px;
+}
+
+.ds-dc-h3 {
+  font-family: var(--ds-font-head);
+  font-size: 14px;
+  margin: 16px 0 4px;
+}
+
+.ds-dc-note {
+  color: var(--ds-dim);
+  font-size: 12.5px;
+  line-height: 1.5;
+  margin: 8px 0;
+}
+
+.ds-dc-adder {
+  border-top: 1px solid var(--ds-line);
+  margin-top: 8px;
+  padding-top: 4px;
+  display: grid;
+  gap: 10px;
+}
+
+.ds-dc-form-grid {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: 1fr;
+  margin: 8px 0 4px;
+}
+
+@media (min-width: 1024px) {
+  .ds-dc-form-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.ds-dc-wrap .ds-field textarea {
+  width: 100%;
+  border-radius: 11px;
+  border: 1px solid var(--ds-line2);
+  background: var(--ds-panel);
+  color: var(--ds-ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  padding: 8px 10px;
+  resize: vertical;
+}
+
+.ds-dc-wrap input[type="range"] {
+  width: 100%;
+  min-height: 44px;
+  accent-color: var(--ds-lime);
+}
