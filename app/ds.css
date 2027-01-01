@@ -2251,3 +2251,70 @@ button.ds-only-mobile { display: inline-flex; }
   font-size: 11.5px;
   font-weight: 600;
 }
+
+/* ------------------------------------------------ engagement (Slice 5) */
+
+.ds-eng-grid {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+  margin-top: 16px;
+  align-items: start;
+}
+
+@media (min-width: 960px) {
+  .ds-eng-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+
+.ds-gv-item {
+  padding: 12px 0;
+  border-top: 1px solid var(--ds-line);
+}
+
+.ds-gv-item:first-of-type {
+  border-top: none;
+  padding-top: 4px;
+}
+
+.ds-gv-item-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.ds-gv-prize {
+  font-weight: 700;
+  font-size: 16px;
+  min-width: 0;
+}
+
+.ds-gv-meta {
+  color: var(--ds-dim);
+  font-size: 13px;
+  margin-top: 4px;
+}
+
+.ds-gv-progress {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--ds-panel3);
+  margin-top: 8px;
+  overflow: hidden;
+}
+
+.ds-gv-progress > span {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: linear-gradient(90deg, var(--ds-green), var(--ds-lime));
+}
+
+.ds-gv-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
