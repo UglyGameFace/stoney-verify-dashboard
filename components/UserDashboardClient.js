@@ -2,8 +2,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Topbar from "@/components/Topbar";
-import MobileBottomNav from "@/components/MobileBottomNav";
+
+// Slice 10 — this member view renders inside the revamp AppShell, which
+// provides the top bar and the mobile tab bar. The old Topbar and
+// MobileBottomNav chrome is gone; the member tabs below (Home / Tickets /
+// Account) are this view's own in-page switcher, shown at every width.
 
 const USER_TABS = ["home", "tickets", "account"];
 
@@ -1886,11 +1889,9 @@ export default function UserDashboardClient({ initialData }) {
 
   return (
     <>
-      <Topbar />
-
       <main
         style={{
-          paddingBottom: "calc(156px + env(safe-area-inset-bottom, 0px))",
+          paddingBottom: 24,
           overflowX: "hidden",
         }}
       >
@@ -1959,15 +1960,9 @@ export default function UserDashboardClient({ initialData }) {
         </section>
       </main>
 
-      <MobileBottomNav
-        activeTab={activeTab}
-        onChange={setActiveTab}
-        tabs={USER_TABS}
-      />
-
       <style jsx>{`
         .desktop-tab-bar {
-          display: none;
+          display: flex;
           gap: 10px;
           flex-wrap: wrap;
           margin-bottom: 16px;

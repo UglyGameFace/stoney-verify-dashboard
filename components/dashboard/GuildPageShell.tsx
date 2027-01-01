@@ -1,27 +1,14 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import Sidebar from "@/components/Sidebar";
 import AppShell from "@/components/shell/AppShell";
 import AuthStatePage from "@/components/dashboard/AuthStatePage";
 import type { StaffPageResolution } from "@/lib/pageGuard";
 
 // Revamp shell: staff pages render inside the new AppShell (dual desktop /
-// mobile presentations from one nav model). Page content keeps its legacy
-// classes this slice; pages are rebuilt one by one in later slices.
+// mobile presentations from one nav model). Slice 10 removed the last
+// legacy exports (LegacyStaffShell, PageHeader) — zero importers remained.
 export function StaffShell({ children }: { children: ReactNode }) {
   return <AppShell>{children}</AppShell>;
-}
-
-// The pre-revamp shell. As of Slice 8 (Tickets rebuilt into the new shell)
-// no route renders through this any more; it stays exported for one slice
-// as a fallback and is slated for removal in the Slice 9 sweep.
-export function LegacyStaffShell({ children }: { children: ReactNode }) {
-  return (
-    <>
-      <Sidebar />
-      <main className="content">{children}</main>
-    </>
-  );
 }
 
 export function GuildMismatchState({ routeGuildId, selectedGuildId }: { routeGuildId: string; selectedGuildId: string }) {
@@ -51,12 +38,4 @@ export function StaffPageGate({ resolution, routeGuildId }: { resolution: StaffP
   return <GuildMismatchState routeGuildId={routeGuildId || "unknown"} selectedGuildId={resolution.selectedGuildId} />;
 }
 
-export function PageHeader({ eyebrow, title, copy }: { eyebrow: string; title: string; copy?: string }) {
-  return (
-    <div style={{ marginBottom: 18 }}>
-      <div className="muted" style={{ marginBottom: 6 }}>{eyebrow}</div>
-      <h1 style={{ margin: 0 }}>{title}</h1>
-      {copy ? <p className="muted" style={{ marginTop: 8, maxWidth: 760, lineHeight: 1.55 }}>{copy}</p> : null}
-    </div>
-  );
-}
+
