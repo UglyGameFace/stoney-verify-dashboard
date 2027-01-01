@@ -813,14 +813,19 @@ export default function DesignContentClient({ guildId }: { guildId: string }) {
         <Section
           id="embeds"
           title="Embed Studio library"
-          sub="What's saved in this server's Embed Studio. Building and editing embeds stays in Discord — the Studio there is a full visual editor; this is the honest inventory."
+          sub="What's saved in this server's Embed Studio. The full editor — build, edit, save drafts and templates, publish to a channel — lives on its own page."
           summary={`${snapshot.embedLibrary.total} saved item${snapshot.embedLibrary.total === 1 ? "" : "s"}`}
           openKey={openKey}
           setOpenKey={setOpenKey}
         >
+          <p className="ds-dc-note">
+            <a className="ds-btn small primary" href={`/dashboard/${guildId}/embeds`}>
+              Open the Embed Studio editor
+            </a>
+          </p>
           {snapshot.embedLibrary.total === 0 ? (
             <p className="ds-empty-note">
-              Nothing saved yet. Open /dank in Discord → Embed Studio to build the first one.
+              Nothing saved yet. Open the editor above to build the first one, or /dank in Discord → Embed Studio.
             </p>
           ) : (
             <div className="ds-dc-list">

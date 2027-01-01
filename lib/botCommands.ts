@@ -46,7 +46,15 @@ export type BotCommandAction =
   | "backup_set_pinned"
   | "backup_delete"
   | "members_snapshot"
-  | "member_detail";
+  | "member_detail"
+  | "embed_library_snapshot"
+  | "embed_save_draft"
+  | "embed_delete_draft"
+  | "embed_save_template"
+  | "embed_save_theme"
+  | "embed_save_media"
+  | "embed_delete_item"
+  | "embed_publish";
 
 export type BotCommandRow = {
   id: string;
@@ -763,4 +771,28 @@ export async function getBotCommand(commandId: string): Promise<BotCommandRow | 
   const { data, error } = await sb.from("bot_commands").select("*").eq("id", id).maybeSingle();
   if (error) throw new Error(error.message);
   return (data as BotCommandRow | null) || null;
+}
+
+// Embed Studio editor. The Studio library lives behind the bot's own
+// storage helpers (legacy guild-config CAS or the v2 store), so the
+// editor queues bot commands and the bot validates through
+// embed_studio_core, writes through the Studio's own save path, and
+// verifies every write on re-read before the page may call it saved.
+export async function queueEmbedCommand(input: {
+  guildId?: string | null;
+  action: Extract<
+    BotCommandAction,
+    | "embed_library_snapshot"
+    | "embed_save_draft"
+    | "embed_delete_draft"
+    | "embed_save_template"
+    | "embed_save_theme"
+    | "embed_save_media"
+    | "embed_delete_item"
+    | "embed_publish"
+  >;
+  payload?: Record<string, Json>;
+  requestedBy?: string | null;
+}) {
+  return insertCommand(input.action, input.payload || {}, input.requestedBy, input.guildId);
 }
