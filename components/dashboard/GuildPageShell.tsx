@@ -1,10 +1,21 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import Sidebar from "@/components/Sidebar";
+import AppShell from "@/components/shell/AppShell";
 import AuthStatePage from "@/components/dashboard/AuthStatePage";
 import type { StaffPageResolution } from "@/lib/pageGuard";
 
+// Revamp shell: staff pages render inside the new AppShell (dual desktop /
+// mobile presentations from one nav model). Page content keeps its legacy
+// classes this slice; pages are rebuilt one by one in later slices.
 export function StaffShell({ children }: { children: ReactNode }) {
+  return <AppShell>{children}</AppShell>;
+}
+
+// The pre-revamp shell, kept for pages that cannot sit inside the new shell
+// yet (this slice: the transitional tickets route re-homing DashboardClient,
+// whose own bottom navigation conflicts with the new mobile tab bar).
+export function LegacyStaffShell({ children }: { children: ReactNode }) {
   return (
     <>
       <Sidebar />

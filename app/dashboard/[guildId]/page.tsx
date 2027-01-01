@@ -1,13 +1,12 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { headers } from "next/headers";
-import Sidebar from "@/components/Sidebar";
-import DashboardClient from "@/components/DashboardClient";
+import AppShell from "@/components/shell/AppShell";
+import HomeView, { type HomeData, type HomeNeed, type HomeProtectionRow } from "@/components/home/HomeView";
 import UserDashboardClient from "@/components/UserDashboardClient";
 import AuthStatePage from "@/components/dashboard/AuthStatePage";
-import SetupLaunchChecklist from "@/components/dashboard/SetupLaunchChecklist";
-import ServerOverviewCard from "@/components/dashboard/ServerOverviewCard";
 import { getDashboardAuthSession, type DashboardAuthSession } from "@/lib/dashboard-auth";
+import { getServerOverview, memberCounts, type ServerOverview } from "@/lib/serverState";
 import { env } from "@/lib/env";
 
 type DashboardPayload = Record<string, unknown>;
@@ -161,28 +160,6 @@ function buildFallbackUserData(session: DashboardAuthSession, guildId: string): 
   };
 }
 
-function StaffQuickToolsCard({ guildId }: { guildId: string }) {
-  const base = dashboardBaseHref(guildId);
-  return (
-    <div className="card staff-quick-tools-card" style={{ marginBottom: 18 }}>
-      <div className="row" style={{ justifyContent: "space-between", alignItems: "flex-start", gap: 14, flexWrap: "wrap" }}>
-        <div style={{ minWidth: 0, flex: 1 }}>
-          <div className="muted" style={{ marginBottom: 8 }}>Staff Tools</div>
-          <h2 style={{ margin: 0 }}>Server control center</h2>
-          <p className="muted" style={{ marginTop: 8, maxWidth: 720 }}>
-            Manage this selected server without mixing tickets, categories, forms, activity, or member data across servers.
-          </p>
-        </div>
-        <div className="row" style={{ gap: 10, flexWrap: "wrap" }}>
-          <Link href="/servers" className="button ghost" style={{ width: "auto" }}>Change Server</Link>
-          <Link href={`${base}/categories`} className="button ghost" style={{ width: "auto" }}>Categories</Link>
-          <Link href={`${base}/forms`} className="button ghost" style={{ width: "auto" }}>Forms</Link>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 function GuildMismatchState({ routeGuildId, selectedGuildId }: { routeGuildId: string; selectedGuildId: string }) {
   return (
     <main className="auth-state-page">
@@ -201,13 +178,232 @@ function GuildMismatchState({ routeGuildId, selectedGuildId }: { routeGuildId: s
   );
 }
 
-function StaffShell({ children }: { children: ReactNode }) {
-  return (
-    <>
-      <Sidebar />
-      <main className="content">{children}</main>
-    </>
-  );
+/* ------------------------------------------------------------ home data */
+
+type TicketRow = Record<string, unknown>;
+
+function ticketIsClaimed(ticket: TicketRow): boolean {
+  if (clean(ticket.status).toLowerCase() === "claimed") return true;
+  return ["claimed_by", "assigned_to"].some((key) => {
+    const text = clean(ticket[key]).toLowerCase();
+    return Boolean(text) && !["0", "none", "null"].includes(text);
+  });
+}
+
+function waitingLabel(createdAt: unknown): string | null {
+  const ts = Date.parse(clean(createdAt));
+  if (!Number.isFinite(ts)) return null;
+  const mins = Math.max(0, Math.floor((Date.now() - ts) / 60000));
+  if (mins < 1) return "just now";
+  if (mins < 60) return `${mins}m`;
+  const hours = Math.floor(mins / 60);
+  const rest = mins % 60;
+  if (hours < 24) return rest ? `${hours}h ${rest}m` : `${hours}h`;
+  const days = Math.floor(hours / 24);
+  const dayRest = hours % 24;
+  return dayRest ? `${days}d ${dayRest}h` : `${days}d`;
+}
+
+function ticketAgeMinutes(createdAt: unknown): number | null {
+  const ts = Date.parse(clean(createdAt));
+  if (!Number.isFinite(ts)) return null;
+  return Math.max(0, Math.floor((Date.now() - ts) / 60000));
+}
+
+function buildNeeds(staffData: DashboardPayload): { needs: HomeNeed[]; waitingOver30: number; unclaimed: number } {
+  const rows = (Array.isArray(staffData.activeTickets) ? staffData.activeTickets : Array.isArray(staffData.tickets) ? staffData.tickets : []) as TicketRow[];
+  const active = rows.filter((ticket) => ["open", "claimed"].includes(clean(ticket.status).toLowerCase() || "open"));
+  const sorted = [...active].sort((a, b) => {
+    const claimedDiff = Number(ticketIsClaimed(a)) - Number(ticketIsClaimed(b));
+    if (claimedDiff !== 0) return claimedDiff;
+    const aTs = Date.parse(clean(a.created_at)) || 0;
+    const bTs = Date.parse(clean(b.created_at)) || 0;
+    return aTs - bTs;
+  });
+
+  let waitingOver30 = 0;
+  let unclaimed = 0;
+  for (const ticket of active) {
+    if (ticketIsClaimed(ticket)) continue;
+    unclaimed += 1;
+    const age = ticketAgeMinutes(ticket.created_at);
+    if (age !== null && age > 30) waitingOver30 += 1;
+  }
+
+  const needs: HomeNeed[] = sorted.slice(0, 3).map((ticket) => {
+    const id = clean(ticket.id);
+    const numeric = /^\d{1,7}$/.test(id);
+    const category = clean(ticket.category);
+    const title = clean(ticket.title);
+    const username = clean(ticket.username);
+    const subject = category || (title && title !== "Ticket" ? title : username ? `${username}'s ticket` : "Support");
+    const waiting = waitingLabel(ticket.created_at);
+    const claimed = ticketIsClaimed(ticket);
+    return {
+      id: id || subject,
+      title: `Ticket ${numeric ? `#${id}` : ""} — ${subject}`.replace(" — ", " — "),
+      meta: [waiting ? `Waiting ${waiting}` : null, claimed ? "claimed" : "unclaimed"].filter(Boolean).join(" · "),
+      href: id ? `/tickets/${encodeURIComponent(id)}` : "/servers",
+    };
+  });
+
+  return { needs, waitingOver30, unclaimed };
+}
+
+function greetingWord(): string {
+  try {
+    const hour = Number(
+      new Intl.DateTimeFormat("en-US", { hour: "numeric", hour12: false, timeZone: "America/New_York" }).format(new Date())
+    );
+    if (Number.isFinite(hour)) {
+      if (hour < 12) return "Good morning";
+      if (hour < 18) return "Good afternoon";
+      return "Good evening";
+    }
+  } catch {
+    /* fall through */
+  }
+  return "Good evening";
+}
+
+async function buildHomeData(session: DashboardAuthSession, guildId: string): Promise<HomeData> {
+  const base = dashboardBaseHref(guildId);
+  const [staffData, serversPayload, overview] = await Promise.all([
+    fetchDashboardJson("/api/staff/dashboard", buildFallbackStaffData(session, guildId)),
+    fetchDashboardJson("/api/servers", {}),
+    (async (): Promise<ServerOverview | null> => {
+      try {
+        return await getServerOverview(guildId);
+      } catch {
+        return null;
+      }
+    })(),
+  ]);
+
+  const serverRows = Array.isArray(serversPayload.servers) ? (serversPayload.servers as Record<string, unknown>[]) : [];
+  const selectedRow = serverRows.find((row) => row.selected || clean(row.id) === guildId) || null;
+  const serverName = clean(selectedRow?.name) || "Your server";
+
+  const members = overview
+    ? await memberCounts(guildId, overview.config).catch(() => ({ tracked: null, verified: null, unverified: null }))
+    : { tracked: null, verified: null, unverified: null };
+
+  const { needs, waitingOver30 } = buildNeeds(staffData);
+  const counts = (staffData.counts || {}) as Record<string, unknown>;
+  const warnsToday = Number(counts.warnsToday || 0);
+  const raidAlerts = Number(counts.raidAlerts || 0);
+  const fraudFlags = Number(counts.fraudFlags || 0);
+
+  const recentJoins = Array.isArray(staffData.recentJoins) ? (staffData.recentJoins as Record<string, unknown>[]) : [];
+  const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
+  const joinsThisWeek = recentJoins.filter((row) => {
+    const ts = Date.parse(clean(row.joined_at) || clean(row.created_at));
+    return Number.isFinite(ts) && ts >= weekAgo;
+  }).length;
+
+  const tickets = overview?.stats.tickets;
+  const openTicketsLabel = tickets?.known ? String(tickets.open) : "—";
+  const openTicketsDelta =
+    waitingOver30 > 0
+      ? `${waitingOver30} waiting over 30 min`
+      : tickets?.known && tickets.claimed > 0
+        ? `${tickets.claimed} claimed`
+        : "Queue is clear";
+
+  const heroTag = !overview
+    ? { heroTagLabel: "Live state unavailable", heroTagTone: "ghost" as const }
+    : overview.setup.setupCompleted
+      ? { heroTagLabel: "All systems live", heroTagTone: "on" as const }
+      : overview.setup.hasConfigRow
+        ? { heroTagLabel: "Setup in progress", heroTagTone: "warn" as const }
+        : { heroTagLabel: "Setup not started", heroTagTone: "warn" as const };
+
+  const protectionOn = Boolean(overview?.antiNuke.enabled && overview?.spamGuard.enabled);
+  const headline = !overview
+    ? `${greetingWord()} — ${serverName}.`
+    : protectionOn
+      ? `${greetingWord()} — ${serverName} is calm.`
+      : `${greetingWord()} — ${serverName} needs a look.`;
+
+  const heroLine = !overview
+    ? "Live server state couldn't be loaded just now — every page in the sidebar still works."
+    : [
+        needs.length ? `${needs.length} ticket${needs.length === 1 ? "" : "s"} need${needs.length === 1 ? "s" : ""} you` : "No tickets need you",
+        overview.antiNuke.enabled ? "anti-nuke is on" : "anti-nuke is off",
+        overview.spamGuard.enabled ? "SpamGuard is on" : "SpamGuard is off",
+      ].join(" · ") + ".";
+
+  const protectionRows: HomeProtectionRow[] = !overview
+    ? [{ name: "Protection state", note: "Live state couldn't be loaded just now.", tagLabel: "Unavailable", tagTone: "ghost" }]
+    : [
+        {
+          name: "Anti-nuke",
+          note: overview.antiNuke.enabled ? (overview.antiNuke.mode === "alert" ? "Alert only" : "Contain mode") : undefined,
+          tagLabel: overview.antiNuke.enabled ? "On" : "Off",
+          tagTone: overview.antiNuke.enabled ? "on" : "ghost",
+        },
+        {
+          name: "SpamGuard",
+          note: overview.spamGuard.enabled ? overview.spamGuard.mode.replace(/_/g, " ") : undefined,
+          tagLabel: overview.spamGuard.enabled ? "On" : "Off",
+          tagTone: overview.spamGuard.enabled ? "on" : "ghost",
+        },
+        {
+          name: "Honeypot channel",
+          note: "State isn't reported to the dashboard yet.",
+          tagLabel: "No data yet",
+          tagTone: "ghost",
+          extraOnMobile: true,
+        },
+        {
+          name: "Raid mode",
+          note: "State isn't reported to the dashboard yet.",
+          tagLabel: "No data yet",
+          tagTone: "ghost",
+          extraOnMobile: true,
+        },
+        {
+          name: "Quarantines",
+          note: "Actions recorded by the bot",
+          tagLabel: String(overview.stats.quarantines),
+          tagTone: overview.stats.quarantines > 0 ? "warn" : "ghost",
+        },
+      ];
+
+  return {
+    serverName,
+    headline,
+    ...heroTag,
+    heroLine,
+    stats: [
+      {
+        key: "Members",
+        value: members.tracked !== null ? String(members.tracked) : "—",
+        delta:
+          members.tracked === null
+            ? "Member count isn't available right now"
+            : joinsThisWeek > 0
+              ? `+${joinsThisWeek} joined this week`
+              : "Tracked by Dank Shield",
+      },
+      {
+        key: "Online now",
+        value: "—",
+        delta: "Presence isn't reported yet — it lands with Analytics",
+      },
+      { key: "Open tickets", value: openTicketsLabel, delta: openTicketsDelta },
+      {
+        key: "Warns today",
+        value: String(warnsToday),
+        delta: `${raidAlerts} raid alert${raidAlerts === 1 ? "" : "s"} · ${fraudFlags} fraud flag${fraudFlags === 1 ? "" : "s"}`,
+      },
+    ],
+    needs,
+    needsQueueHref: `${base}/tickets#tickets`,
+    protectionRows,
+    protectionHref: `${base}/protection`,
+    engagementHref: `${base}/engagement`,
+  };
 }
 
 export const dynamic = "force-dynamic";
@@ -224,18 +420,11 @@ export default async function GuildDashboardPage({ params }: PageProps) {
   }
 
   if (session.isStaff) {
-    const staffData = await fetchDashboardJson("/api/staff/dashboard", buildFallbackStaffData(session, routeGuildId));
+    const homeData = await buildHomeData(session, routeGuildId);
     return (
-      <StaffShell>
-        <ServerOverviewCard guildId={routeGuildId} />
-        <StaffQuickToolsCard guildId={routeGuildId} />
-        <SetupLaunchChecklist data={staffData} selectedGuildId={routeGuildId} />
-        <DashboardClient
-          initialData={staffData}
-          staffName={session.user.username || session.discordUser.username || env?.defaultStaffName || "Staff"}
-          initialStaffId={session.user.discord_id}
-        />
-      </StaffShell>
+      <AppShell guildId={routeGuildId}>
+        <HomeView data={homeData} />
+      </AppShell>
     );
   }
 

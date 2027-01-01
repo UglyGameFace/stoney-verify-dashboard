@@ -111,7 +111,9 @@ export default function GlobalDashboardNav() {
   useEffect(() => {
     setMounted(true);
     const check = () => {
-      setLocalNavPresent(Boolean(document.querySelector(".sv-mobile-nav-wrap")));
+      setLocalNavPresent(
+        Boolean(document.querySelector(".sv-mobile-nav-wrap") || document.querySelector(".ds-shell"))
+      );
       setAuthRequired(hasAuthRequiredState());
     };
 
