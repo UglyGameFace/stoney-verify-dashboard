@@ -1,5 +1,6 @@
 "use client";
 
+import useNearViewport from "./useNearViewport";
 import { useCallback, useEffect, useState } from "react";
 import type { AnalyticsSnapshot } from "@/lib/analyticsLive";
 
@@ -16,6 +17,7 @@ type CardState = "loading" | "ready" | "empty" | "unavailable";
 const DAY_INITIALS = ["M", "T", "W", "T", "F", "S", "S"];
 
 export default function HomeMessagesCard() {
+  const { ref, near } = useNearViewport();
   const [state, setState] = useState<CardState>("loading");
   const [snapshot, setSnapshot] = useState<AnalyticsSnapshot | null>(null);
 
@@ -42,14 +44,14 @@ export default function HomeMessagesCard() {
   }, []);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    if (near) void load();
+  }, [load, near]);
 
   const series = snapshot?.series || [];
   const max = Math.max(1, ...series.map((day) => day.messages));
 
   return (
-    <section className="ds-home-chart ds-card" aria-label="Messages this week">
+    <section ref={ref} className="ds-home-chart ds-card" aria-label="Messages this week">
       <div className="ds-card-head">
         <div>
           <h3 className="ds-card-title">Messages this week</h3>

@@ -51,7 +51,7 @@ function buildSuccessResponse(
   );
 }
 
-async function handleRequest(_req: NextRequest) {
+async function handleRequest(req: NextRequest) {
   let session: DashboardAuthSession | null = null;
 
   try {
@@ -68,6 +68,22 @@ async function handleRequest(_req: NextRequest) {
     }
 
     const data = await loadTicketQueue(guildId);
+
+    if (req.nextUrl.searchParams.get("view") === "list") {
+      // The full queue API returns two copies of each enriched ticket for
+      // older clients. Send just the fields the workspace actually displays.
+      const queue = data.rows.map(row => ({
+        id: row.id, title: row.title, owner_display_name: row.owner_display_name,
+        display_name: row.display_name, username: row.username, category: row.category,
+        matched_category_name: row.matched_category_name, status: row.status,
+        priority: row.priority, claimed_by_id: row.claimed_by_id, claimed_by: row.claimed_by,
+        assigned_to: row.assigned_to, assigned_to_name: row.assigned_to_name,
+        claimed_by_name: row.claimed_by_name, is_claimed: row.is_claimed, overdue: row.overdue,
+        latest_activity_at: row.latest_activity_at, latest_activity_title: row.latest_activity_title,
+        created_at: row.created_at, updated_at: row.updated_at,
+      }));
+      return dashboardAuthJson({ ok: true, selectedGuildId: guildId, queue, staff_id: session.user.discord_id }, 200, session);
+    }
 
     return buildSuccessResponse(
       {

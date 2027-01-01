@@ -1,5 +1,6 @@
 "use client";
 
+import Conversation from "@/components/tickets/Conversation";
 import { useEffect, useMemo, useState } from "react";
 
 type Attachment = {
@@ -28,6 +29,7 @@ type MessageRow = {
 };
 
 type TicketMessageListProps = {
+  initialMessage?: string;
   messages?: MessageRow[];
 };
 
@@ -537,6 +539,7 @@ function AttachmentCard({
 
 export default function TicketMessageList({
   messages = [],
+  initialMessage,
 }: TicketMessageListProps) {
   const [search, setSearch] = useState("");
   const [filterMode, setFilterMode] = useState<FilterMode>("all");
@@ -549,10 +552,7 @@ export default function TicketMessageList({
   }, [messages]);
 
   const stats = useMemo(() => {
-    const latest = [...cleanedMessages].sort(
-      (a, b) => dateMs(b?.created_at) - dateMs(a?.created_at)
-    )[0];
-
+    const latest = cleanedMessages[cleanedMessages.length - 1];
     return {
       total: cleanedMessages.length,
       latestAt: latest?.created_at || null,
@@ -571,6 +571,7 @@ export default function TicketMessageList({
     const query = normalizeText(search);
 
     return cleanedMessages.filter((message) => {
+      if (filterMode === "all" && !query) return true;
       const bucket = getMessageBucket(message);
       const attachments = safeAttachments(message?.attachments);
       const hasAttachments = attachments.length > 0;
@@ -610,16 +611,20 @@ export default function TicketMessageList({
 
   return (
     <div className="message-list-shell">
-      <div className="message-toolbar">
+      <details>
+        <summary>Search &amp; filters · {filteredMessages.length} of {stats.total} messages</summary>
+        <div className="message-toolbar">
         <input
           className="input"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search messages, authors, or attachments..."
+          aria-label="Search messages"
+          placeholder="Search messages…"
         />
 
         <select
           className="input"
+          aria-label="Filter messages"
           value={filterMode}
           onChange={(e) => setFilterMode(e.target.value as FilterMode)}
         >
@@ -632,53 +637,16 @@ export default function TicketMessageList({
         </select>
       </div>
 
-      <div className="message-stats-grid">
-        <div className="message-stat-card">
-          <div className="message-stat-label">Visible</div>
-          <div className="message-stat-value">{filteredMessages.length}</div>
-        </div>
-
-        <div className="message-stat-card">
-          <div className="message-stat-label">Total</div>
-          <div className="message-stat-value">{stats.total}</div>
-        </div>
-
-        <div className="message-stat-card">
-          <div className="message-stat-label">Staff</div>
-          <div className="message-stat-value">{stats.staff}</div>
-        </div>
-
-        <div className="message-stat-card">
-          <div className="message-stat-label">Member</div>
-          <div className="message-stat-value">{stats.member}</div>
-        </div>
-
-        <div className="message-stat-card">
-          <div className="message-stat-label">Attachments</div>
-          <div className="message-stat-value">{stats.attachments}</div>
-        </div>
-
-        <div className="message-stat-card">
-          <div className="message-stat-label">Media</div>
-          <div className="message-stat-value">{stats.media}</div>
-        </div>
-
-        <div className="message-stat-card full-latest">
-          <div className="message-stat-label">Latest</div>
-          <div className="message-stat-value">{formatDateTime(stats.latestAt)}</div>
-        </div>
-      </div>
-
-      <div className="message-list">
-        {!filteredMessages.length ? (
-          <div className="empty-state">
-            {cleanedMessages.length
-              ? "No messages match the current filter."
-              : "No ticket messages yet."}
-          </div>
-        ) : null}
-
-        {filteredMessages.map((message, index) => {
+        <p className="ds-support-muted">
+          {stats.staff} staff · {stats.member} member · {stats.attachments} with attachments · {stats.media} with media
+          {stats.latestAt && ` · Latest ${formatDateTime(stats.latestAt)}`}
+        </p>
+      </details>
+      <Conversation
+        key={`${filterMode}:${search}`}
+        messages={filteredMessages}
+        empty={<div className="ds-support-muted">{cleanedMessages.length ? "No matching messages." : initialMessage || "No messages yet."}</div>}
+        render={(message, index) => {
           const tone = getMessageTone(message);
           const attachments = safeAttachments(message?.attachments);
 
@@ -714,8 +682,7 @@ export default function TicketMessageList({
                     </div>
 
                     <div className="message-thread-meta">
-                      <span>{safeText(message?.source, "unknown")}</span>
-                      <span>•</span>
+                      {message.source && <span>{message.source} · </span>}
                       <span>{formatDateTime(message?.created_at)}</span>
                     </div>
                   </div>
@@ -748,8 +715,8 @@ export default function TicketMessageList({
               ) : null}
             </div>
           );
-        })}
-      </div>
+        }}
+      />
 
       <Lightbox
         open={Boolean(lightbox?.src)}
@@ -759,61 +726,17 @@ export default function TicketMessageList({
       />
 
       <style jsx>{`
-        .message-list-shell {
-          display: grid;
-          gap: 14px;
-        }
-
         .message-toolbar {
           display: grid;
-          grid-template-columns: minmax(0, 1fr) 220px;
-          gap: 10px;
-        }
-
-        .message-stats-grid {
-          display: grid;
-          grid-template-columns: repeat(7, minmax(0, 1fr));
-          gap: 10px;
-        }
-
-        .message-stat-card {
-          display: grid;
-          gap: 4px;
-          padding: 12px;
-          border-radius: 16px;
-          border: 1px solid rgba(255,255,255,0.06);
-          background:
-            radial-gradient(circle at top right, rgba(255,255,255,0.04), transparent 42%),
-            rgba(255,255,255,0.02);
-        }
-
-        .full-latest {
-          grid-column: span 1;
-        }
-
-        .message-stat-label {
-          font-size: 11px;
-          text-transform: uppercase;
-          letter-spacing: 0.08em;
-          color: var(--muted, #9fb0c3);
-        }
-
-        .message-stat-value {
-          color: var(--text, #dbe4ee);
-          overflow-wrap: anywhere;
-          line-height: 1.4;
-        }
-
-        .message-list {
-          display: grid;
-          gap: 12px;
+          grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+          gap: 8px;
         }
 
         .message-thread-card {
           display: grid;
-          gap: 12px;
-          padding: 14px;
-          border-radius: 18px;
+          gap: 4px;
+          padding: 9px 12px;
+          border-radius: 12px;
           border: 1px solid rgba(255,255,255,0.06);
           background:
             radial-gradient(circle at top right, rgba(255,255,255,0.04), transparent 42%),
@@ -1110,32 +1033,16 @@ export default function TicketMessageList({
           font-weight: 700;
         }
 
-        @media (max-width: 1180px) {
-          .message-stats-grid {
-            grid-template-columns: repeat(4, minmax(0, 1fr));
-          }
-        }
 
         @media (max-width: 980px) {
-          .message-stats-grid {
-            grid-template-columns: repeat(3, minmax(0, 1fr));
-          }
 
           .message-attachment-grid {
             grid-template-columns: 1fr;
           }
         }
 
-        @media (max-width: 860px) {
-          .message-toolbar {
-            grid-template-columns: 1fr;
-          }
-        }
 
         @media (max-width: 640px) {
-          .message-stats-grid {
-            grid-template-columns: 1fr 1fr;
-          }
 
           .message-thread-head {
             grid-template-columns: 1fr;
@@ -1151,9 +1058,6 @@ export default function TicketMessageList({
         }
 
         @media (max-width: 520px) {
-          .message-stats-grid {
-            grid-template-columns: 1fr;
-          }
 
           .message-media-actions {
             display: grid;

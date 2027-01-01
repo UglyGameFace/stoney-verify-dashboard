@@ -9,7 +9,6 @@ import "@/app/command-center-v2.css"
 import "@/app/tablet-landscape-fix.css"
 import "@/app/landscape-auth-rescue.css"
 import "@/app/ds.css"
-import DashboardDeepLinkBridge from "@/components/dashboard/DashboardDeepLinkBridge"
 import { env } from "@/lib/env"
 
 export const metadata = { title: env.appName, description: "Discord moderation and ticketing dashboard" }
@@ -39,7 +38,6 @@ export default function RootLayout({ children }) {
         rel: "stylesheet",
         href: "https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700;800&family=IBM+Plex+Mono:wght@500;600&family=Outfit:wght@400;500;600;700&display=swap",
       }),
-      React.createElement(DashboardDeepLinkBridge, null),
       children
     )
   )

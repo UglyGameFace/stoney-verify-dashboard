@@ -28,51 +28,17 @@ function readRequestedTab(): string {
   return TAB_ALIASES[queryTab] || TAB_ALIASES[hashTab] || "";
 }
 
-function buttonLooksLikeTab(button: HTMLButtonElement, tab: string): boolean {
-  const text = normalize(button.textContent || "");
-  const aria = normalize(button.getAttribute("aria-label"));
-  const value = normalize(button.getAttribute("value"));
-  return text === tab || aria === tab || value === tab;
-}
-
-function activateTab(tab: string): boolean {
-  if (typeof document === "undefined") return false;
-  const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>("button"));
-  const target = buttons.find((button) => buttonLooksLikeTab(button, tab));
-  if (!target) return false;
-  target.click();
-  try {
-    window.requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "smooth" }));
-  } catch {
-    // noop
-  }
-  return true;
-}
-
-export default function DashboardDeepLinkBridge() {
+// Only the member dashboard still has in-page tabs. Never search or
+// click arbitrary buttons on staff pages, including when switching routes.
+export default function useDashboardTab(activateTab: (tab: string) => void) {
   useEffect(() => {
-    let retries = 0;
-    let timer: number | undefined;
-
-    const run = () => {
-      const tab = readRequestedTab();
-      if (!tab) return;
-      if (activateTab(tab)) return;
-      if (retries >= 20) return;
-      retries += 1;
-      timer = window.setTimeout(run, 150);
-    };
-
-    run();
-    window.addEventListener("hashchange", run);
-    window.addEventListener("popstate", run);
-
+    const sync = () => activateTab(readRequestedTab() || "home");
+    sync();
+    window.addEventListener("hashchange", sync);
+    window.addEventListener("popstate", sync);
     return () => {
-      window.removeEventListener("hashchange", run);
-      window.removeEventListener("popstate", run);
-      if (timer) window.clearTimeout(timer);
+      window.removeEventListener("hashchange", sync);
+      window.removeEventListener("popstate", sync);
     };
-  }, []);
-
-  return null;
+  }, [activateTab]);
 }

@@ -229,7 +229,7 @@ export function classifyDashboardAuthError(error: unknown, fallbackStatus = 500)
   };
 }
 
-function hasManageGuildPermission(guild: DiscordUserGuild | null | undefined): boolean {
+export function hasManageGuildPermission(guild: DiscordUserGuild | null | undefined): boolean {
   if (!guild) return false;
   if (guild.owner) return true;
   try {

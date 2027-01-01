@@ -1,14 +1,12 @@
 import { createServerSupabase } from "@/lib/supabase-server";
 import { readGuildConfig, cfgBool, cfgInt, cfgList, cfgString, type GuildConfig } from "@/lib/guildConfig";
 import { readSpamGuardSettings, type SpamGuardSettings } from "@/lib/spamGuard";
-import { getGuildProLink, type GuildProLink } from "@/lib/membership";
 
 // Aggregated, truthful per-server state for the dashboard's server surfaces.
 // Every value comes from storage the current bot itself reads or writes:
 // guild_configs (bot config), guild_security_settings (SpamGuard), the
 // security_stats_counts payload inside guild_configs (the same numbers the
-// bot paints into its Server Stats channels), the tickets table (counted
-// with the bot's own rules from security_stats.py), guild_members, and
+// bot paints into its Server Stats channels), guild_members, and
 // member_events.
 
 export type AntiNukeState = {
@@ -47,58 +45,15 @@ export function antiNukeFromConfig(config: GuildConfig): AntiNukeState {
   };
 }
 
-export type TicketCounts = { open: number; claimed: number; closed: number; known: boolean };
-
-// Same counting rules as security_stats._ticket_status_counts_from_rows():
-// statuses open/claimed (active/reopened fold into open); claimed is the
-// subset of open rows with status "claimed" or an assignee.
-export async function ticketCounts(guildId: string): Promise<TicketCounts> {
-  const supabase = createServerSupabase();
-  const counts: TicketCounts = { open: 0, claimed: 0, closed: 0, known: false };
-  try {
-    const pageSize = 1000;
-    for (let page = 0; page < 200; page += 1) {
-      const { data, error } = await supabase
-        .from("tickets")
-        .select("status,claimed_by,assigned_to")
-        .eq("guild_id", String(guildId))
-        .range(page * pageSize, page * pageSize + pageSize - 1);
-      if (error) return counts;
-      const rows = Array.isArray(data) ? data : [];
-      for (const row of rows as Record<string, unknown>[]) {
-        let status = String(row?.status || "").trim().toLowerCase();
-        if (status === "active" || status === "reopened") status = "open";
-        const hasAssignee = ["claimed_by", "assigned_to"].some((key) => {
-          const text = String(row?.[key] || "").trim().toLowerCase();
-          return Boolean(text) && !["0", "none", "null"].includes(text);
-        });
-        if (status === "open" || status === "claimed") {
-          counts.open += 1;
-          if (status === "claimed" || hasAssignee) counts.claimed += 1;
-        } else if (status === "closed") {
-          counts.closed += 1;
-        }
-      }
-      counts.known = true;
-      if (rows.length < pageSize) break;
-    }
-  } catch {
-    return counts;
-  }
-  counts.open = Math.max(counts.open, counts.claimed);
-  return counts;
-}
-
 export type StatsState = {
   displayEnabled: boolean;
   spamBlocked: number;
   invitesBlocked: number;
   timeoutsIssued: number;
   quarantines: number;
-  tickets: TicketCounts;
 };
 
-export function statsFromConfig(config: GuildConfig, tickets: TicketCounts): StatsState {
+export function statsFromConfig(config: GuildConfig): StatsState {
   const raw = (config?.["security_stats_counts"] || {}) as Record<string, unknown>;
   const num = (key: string) => {
     const value = Number(raw?.[key]);
@@ -110,7 +65,6 @@ export function statsFromConfig(config: GuildConfig, tickets: TicketCounts): Sta
     invitesBlocked: num("invites_blocked"),
     timeoutsIssued: num("timeouts_issued"),
     quarantines: num("quarantines"),
-    tickets,
   };
 }
 
@@ -317,15 +271,12 @@ export type ServerOverview = {
   antiNuke: AntiNukeState;
   spamGuard: SpamGuardSettings;
   stats: StatsState;
-  pro: GuildProLink;
 };
 
 export async function getServerOverview(guildId: string): Promise<ServerOverview> {
-  const { config, found } = await readGuildConfig(guildId);
-  const [spamGuard, tickets, pro] = await Promise.all([
+  const [{ config, found }, spamGuard] = await Promise.all([
+    readGuildConfig(guildId),
     readSpamGuardSettings(guildId),
-    ticketCounts(guildId),
-    getGuildProLink(guildId),
   ]);
   return {
     config,
@@ -333,7 +284,6 @@ export async function getServerOverview(guildId: string): Promise<ServerOverview
     setup: setupFromConfig(config, found),
     antiNuke: antiNukeFromConfig(config),
     spamGuard,
-    stats: statsFromConfig(config, tickets),
-    pro,
+    stats: statsFromConfig(config),
   };
 }

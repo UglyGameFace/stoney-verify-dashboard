@@ -9,6 +9,7 @@ import { antiNukeFromConfig } from "@/lib/serverState";
 import { readSpamGuardSettings, saveSpamGuardSettings, SPAM_MODES, type SpamGuardSettings } from "@/lib/spamGuard";
 import {
   getProtectionLiveState,
+  panicFromConfig,
   securityDepthFromConfig,
   securityDepthToConfig,
   SECURITY_DEPTH_KEY,
@@ -63,7 +64,7 @@ function intField(body: Record<string, unknown>, key: string, min: number, max: 
   return Math.min(max, Math.max(min, Math.trunc(value)));
 }
 
-export async function GET() {
+export async function GET(request: Request) {
   let session: DashboardAuthSession | null = null;
   try {
     session = await requireDashboardStaffSession();
@@ -72,8 +73,10 @@ export async function GET() {
       return dashboardAuthJson({ ok: false, error: "Select a server first.", error_code: "selected_server_required" }, 409, session);
     }
     const { config } = await readGuildConfig(guildId);
-    const spamGuard = await readSpamGuardSettings(guildId);
-    const live = await getProtectionLiveState(guildId, config);
+    if (new URL(request.url).searchParams.get("view") === "panic") {
+      return dashboardAuthJson({ ok: true, guildId, live: { panic: panicFromConfig(config) } }, 200, session);
+    }
+    const [spamGuard, live] = await Promise.all([readSpamGuardSettings(guildId), getProtectionLiveState(guildId, config)]);
     return dashboardAuthJson({ ok: true, guildId, antiNuke: antiNukeFromConfig(config), spamGuard, live }, 200, session);
   } catch (error) {
     return dashboardAuthErrorJson(error, session);

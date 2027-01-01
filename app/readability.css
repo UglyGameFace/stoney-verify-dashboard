@@ -105,7 +105,7 @@ h4,
 .textarea,
 .select,
 select.input,
-button,
+button:not(.ds-btn),
 .button {
   color: var(--text-strong) !important;
 }

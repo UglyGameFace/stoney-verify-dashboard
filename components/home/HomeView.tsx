@@ -41,6 +41,7 @@ export type HomeData = {
   heroLine: string;
   stats: HomeStat[];
   needs: HomeNeed[];
+  ticketTotal: number | null;
   needsQueueHref: string;
   protectionRows: HomeProtectionRow[];
   protectionHref: string;
@@ -95,9 +96,12 @@ export default function HomeView({ data }: { data: HomeData }) {
         <div className="ds-card-head">
           <div>
             <h3 className="ds-card-title">Needs you</h3>
-            <div className="ds-card-sub">
-              {data.needs.length ? `${data.needs.length} thing${data.needs.length === 1 ? "" : "s"} need attention` : "In the order it started hurting"}
-            </div>
+            {data.ticketTotal !== null && data.ticketTotal > 0 ? (
+              <div className="ds-card-sub">
+                {data.ticketTotal > data.needs.length ? `Showing ${data.needs.length} of ` : ""}
+                {data.ticketTotal} active ticket{data.ticketTotal === 1 ? "" : "s"}
+              </div>
+            ) : null}
           </div>
         </div>
         {data.needs.length ? (
@@ -107,18 +111,18 @@ export default function HomeView({ data }: { data: HomeData }) {
                 <div className="ds-need-title">{need.title}</div>
                 <div className="ds-need-meta">{need.meta}</div>
               </div>
-              <Link href={need.href} className="ds-btn primary small">
+              <Link prefetch={false} href={need.href} aria-label={`Open ${need.title}`} className="ds-btn primary small">
                 Open
               </Link>
             </div>
           ))
         ) : (
           <p className="ds-empty-note">
-            <strong>All clear.</strong> No unclaimed tickets are waiting right now.
+            {data.ticketTotal === null ? "Couldn’t load tickets. Check the queue." : "No open tickets."}
           </p>
         )}
         <Link href={data.needsQueueHref} className="ds-btn primary ds-needs-queue-btn">
-          Open the ticket queue
+          View ticket queue
         </Link>
       </section>
 

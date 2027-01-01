@@ -62,8 +62,8 @@ async function pollCommand(commandId: string, timeoutMs = 90_000): Promise<{ ok:
   return { ok: false, error: "The bot did not answer in time. Check the server in Discord, then try again." };
 }
 
-export function PanicProvider({ guildId, children }: { guildId: string; children: ReactNode }) {
-  const [panic, setPanic] = useState<PanicInfo | null>(null);
+export function PanicProvider({ guildId, children, initialPanic }: { guildId: string; children: ReactNode; initialPanic?: PanicInfo | null }) {
+  const [panic, setPanic] = useState<PanicInfo | null>(initialPanic ?? null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -73,13 +73,13 @@ export function PanicProvider({ guildId, children }: { guildId: string; children
   const refresh = useCallback(async () => {
     if (!guildId) return;
     try {
-      const res = await fetch("/api/dashboard/protection", {
+      const res = await fetch("/api/dashboard/protection?view=panic", {
         cache: "no-store",
         credentials: "same-origin",
         headers: { "Cache-Control": "no-store" },
       });
       const json = await res.json().catch(() => null);
-      if (!activeRef.current || !res.ok || !json?.live?.panic) return;
+      if (!activeRef.current || !res.ok || json?.guildId !== guildId || !json.live?.panic) return;
       setPanic({
         active: Boolean(json.live.panic.active),
         engagedAt: json.live.panic.engagedAt || null,
@@ -91,14 +91,23 @@ export function PanicProvider({ guildId, children }: { guildId: string; children
   }, [guildId]);
 
   useEffect(() => {
+    if (initialPanic) setPanic(initialPanic);
+  }, [initialPanic]);
+
+  useEffect(() => {
+    if (!guildId) return;
     activeRef.current = true;
-    void refresh();
-    const timer = window.setInterval(() => void refresh(), 30_000);
+    const onVisible = () => {
+      if (!document.hidden) void refresh();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    const timer = window.setInterval(onVisible, 30_000);
     return () => {
       activeRef.current = false;
       window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [refresh]);
+  }, [guildId, refresh]);
 
   const run = useCallback(
     async (scope: "panic_engage" | "panic_lift") => {

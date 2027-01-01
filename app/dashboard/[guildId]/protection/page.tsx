@@ -3,7 +3,6 @@ import { StaffPageGate } from "@/components/dashboard/GuildPageShell";
 import AppShell from "@/components/shell/AppShell";
 import ProtectionClient from "@/components/dashboard/ProtectionClient";
 import { getServerOverview } from "@/lib/serverState";
-import { readGuildConfig } from "@/lib/guildConfig";
 import { getProtectionLiveState } from "@/lib/protectionLive";
 
 export const dynamic = "force-dynamic";
@@ -17,8 +16,8 @@ export default async function ProtectionPage({ params }: PageProps) {
   const gate = <StaffPageGate resolution={resolution} routeGuildId={guildId} />;
   if (resolution.kind !== "ok") return gate;
 
-  const [overview, { config }] = await Promise.all([getServerOverview(guildId), readGuildConfig(guildId)]);
-  const live = await getProtectionLiveState(guildId, config);
+  const overview = await getServerOverview(guildId);
+  const live = await getProtectionLiveState(guildId, overview.config);
   return (
     <AppShell guildId={guildId}>
       <ProtectionClient

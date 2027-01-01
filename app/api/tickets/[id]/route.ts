@@ -646,17 +646,10 @@ export async function GET(_request: Request, context: RouteContext) {
     const ticketUserId = normalizeString(rawTicket?.user_id);
     const ticketChannelId = normalizeString(rawTicket?.channel_id || rawTicket?.discord_thread_id);
 
-    const [messagesRes, notesRes, categoriesRes] = await Promise.all([
+    const [messagesRes, notesRes, categoriesRes, memberRowsRes, joinsRes, memberEventsRes, flagsRes, tokensRes, vcRes, warnsRes, activityRes] = await Promise.all([
       supabase.from("ticket_messages").select("*").eq("ticket_id", ticketId).order("created_at", { ascending: true }),
       supabase.from("ticket_notes").select("*").eq("ticket_id", ticketId).order("created_at", { ascending: false }),
       supabase.from("ticket_categories").select("*").eq("guild_id", guildId),
-    ]);
-
-    const categoryRows = safeArray<TicketCategoryRow>(categoriesRes.data || []);
-    const categoryIndex = indexCategories(categoryRows);
-    const ticket = enrichTicketWithMatchedCategory(rawTicket, categoryRows) as TicketRow;
-
-    const [memberRowsRes, joinsRes, memberEventsRes, flagsRes, tokensRes, vcRes, warnsRes, activityRes] = await Promise.all([
       ticketUserId
         ? supabase.from("guild_members").select("*").eq("guild_id", guildId).eq("user_id", ticketUserId).limit(1)
         : Promise.resolve({ data: [], error: null }),
@@ -688,6 +681,10 @@ export async function GET(_request: Request, context: RouteContext) {
             .limit(100)
         : supabase.from("activity_feed_events").select("*").eq("guild_id", guildId).eq("ticket_id", ticketId).order("created_at", { ascending: false }).limit(100),
     ]);
+
+    const categoryRows = safeArray<TicketCategoryRow>(categoriesRes.data || []);
+    const categoryIndex = indexCategories(categoryRows);
+    const ticket = enrichTicketWithMatchedCategory(rawTicket, categoryRows) as TicketRow;
 
     const member = mapGuildMember((safeArray<GuildMemberRow>(memberRowsRes.data || [])[0] || null) as GuildMemberRow | null);
     const messages = safeArray<TicketMessageRow>(messagesRes.data).map(mapTicketMessage);
