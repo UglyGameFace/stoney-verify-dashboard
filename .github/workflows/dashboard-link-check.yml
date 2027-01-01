@@ -4,14 +4,12 @@ on:
   pull_request:
     paths:
       - "components/dashboard/DashboardDeepLinkBridge.tsx"
-      - "components/dashboard/SetupLaunchChecklist.tsx"
       - "app/layout.js"
       - "tools/audit_dashboard_deep_links.py"
       - ".github/workflows/dashboard-link-check.yml"
   push:
     paths:
       - "components/dashboard/DashboardDeepLinkBridge.tsx"
-      - "components/dashboard/SetupLaunchChecklist.tsx"
       - "app/layout.js"
       - "tools/audit_dashboard_deep_links.py"
       - ".github/workflows/dashboard-link-check.yml"

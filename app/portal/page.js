@@ -5,6 +5,7 @@ import { getSelectedGuildId } from "@/lib/guild-selection";
 import { createServerSupabase } from "@/lib/supabase-server";
 
 import MemberPortalClient from "@/components/MemberPortalClient";
+import AppShell from "@/components/shell/AppShell";
 
 export const dynamic = "force-dynamic";
 
@@ -43,13 +44,15 @@ export default async function PortalPage() {
 
   const tickets = await getUserTickets(session.user.id, guildId);
 
+  // Slice 10 — the member portal renders in the revamp shell (member
+  // variant of the one design system), not the old portal-shell chrome.
   return (
-    <main className="portal-shell">
+    <AppShell guildId={guildId}>
       <MemberPortalClient
         user={session.user}
         selectedGuildId={guildId}
         initialTickets={tickets}
       />
-    </main>
+    </AppShell>
   );
 }

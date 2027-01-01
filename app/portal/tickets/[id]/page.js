@@ -5,6 +5,7 @@ import { loginRouteFor } from "@/lib/auth-return";
 import { getSelectedGuildId } from "@/lib/guild-selection";
 import { createServerSupabase } from "@/lib/supabase-server";
 import MemberTicketThreadClient from "@/components/MemberTicketThreadClient";
+import AppShell from "@/components/shell/AppShell";
 
 export const dynamic = "force-dynamic";
 
@@ -100,64 +101,24 @@ export default async function PortalTicketThreadPage({ params }) {
     notFound();
   }
 
+  // Slice 10 — the member ticket thread renders in the revamp shell with
+  // a design-system header, replacing the one-off inline gradient chrome.
   return (
-    <main
-      style={{
-        minHeight: "100vh",
-        background: "linear-gradient(180deg, #09090b 0%, #0f172a 100%)",
-        color: "#fff",
-      }}
-    >
-      <div
-        style={{
-          maxWidth: 1360,
-          margin: "0 auto",
-          padding: "18px 16px 96px",
-        }}
-      >
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 10,
-            marginBottom: 16,
-            flexWrap: "wrap",
-          }}
-        >
-          <Link
-            href="/portal"
-            style={{
-              color: "#93c5fd",
-              textDecoration: "none",
-              fontWeight: 700,
-            }}
-          >
-            ← Back to Portal
+    <AppShell guildId={guildId}>
+      <div className="ds-page-head">
+        <div className="ds-mono">Your tickets</div>
+        <h1>Ticket thread</h1>
+        <p>
+          <Link href="/portal" className="ds-btn">
+            ← Back to your tickets
           </Link>
-
-          <span
-            style={{
-              opacity: 0.45,
-            }}
-          >
-            /
-          </span>
-
-          <span
-            style={{
-              color: "rgba(255,255,255,0.7)",
-            }}
-          >
-            Ticket Thread
-          </span>
-        </div>
-
-        <MemberTicketThreadClient
-          user={session.user}
-          ticket={data.ticket}
-          initialMessages={data.messages}
-        />
+        </p>
       </div>
-    </main>
+      <MemberTicketThreadClient
+        user={session.user}
+        ticket={data.ticket}
+        initialMessages={data.messages}
+      />
+    </AppShell>
   );
 }

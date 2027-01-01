@@ -1,5 +1,5 @@
 import Link from "next/link";
-import Sidebar from "@/components/Sidebar";
+import AppShell from "@/components/shell/AppShell";
 import { hasDiscordOAuthConfig } from "@/lib/auth-server";
 import { getDashboardAuthSession, type DashboardAuthSession } from "@/lib/dashboard-auth";
 import { getExplicitSelectedGuildId } from "@/lib/guild-selection";
@@ -139,12 +139,12 @@ export default async function AuthStatusPage({ searchParams }: { searchParams?: 
 
   if (!session) return <LoginRequiredState authError={authError} />;
 
+  // Slice 10 — Account renders in the revamp shell (its no-guild
+  // presentation: Start group in the sidebar, tab bar on mobile), not the
+  // retired legacy Sidebar shell.
   return (
-    <div className="shell account-page-shell">
-      <Sidebar />
-      <main className="content account-page-content">
-        <SessionCard session={session} />
-      </main>
-    </div>
+    <AppShell>
+      <SessionCard session={session} />
+    </AppShell>
   );
 }

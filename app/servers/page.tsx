@@ -1,8 +1,7 @@
-import Link from "next/link";
 import { cookies } from "next/headers";
 import ServerSelector from "@/components/dashboard/ServerSelector";
 import AuthStatePage from "@/components/dashboard/AuthStatePage";
-import SetupWorkspaceShell from "@/components/dashboard/SetupWorkspaceShell";
+import AppShell from "@/components/shell/AppShell";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -20,6 +19,12 @@ function hasDashboardEntryProof(): boolean {
   );
 }
 
+// Slice 10 — /servers renders in the revamp shell like everything else.
+// The old "Step 1 of 3" setup-workspace framing is gone: picking a server
+// is not step one of a ticket-setup flow, it is the Servers destination
+// from the mockup's page map. The picker itself (ServerSelector, fed by
+// /api/servers) is unchanged — the landing page's picker is the primary
+// path; this route stays for switching and for direct links.
 export default async function ServersPage() {
   const signedInOrRecentlyVerified = hasDashboardEntryProof();
 
@@ -36,14 +41,13 @@ export default async function ServersPage() {
   }
 
   return (
-    <SetupWorkspaceShell
-      activeStep="servers"
-      eyebrow="Step 1 of 3"
-      title="Choose your server"
-      description="This page only handles server selection and bot installation. After one server is selected, Home becomes the live dashboard for that server."
-      actions={<Link href="/" className="button ghost">Back to Home</Link>}
-    >
+    <AppShell>
+      <div className="ds-page-head">
+        <div className="ds-mono">Servers</div>
+        <h1>Choose your server</h1>
+        <p>Pick the Discord server Dank Shield should manage. Servers without the bot offer an invite instead.</p>
+      </div>
       <ServerSelector />
-    </SetupWorkspaceShell>
+    </AppShell>
   );
 }

@@ -16,12 +16,10 @@ FILES = {
         "hashchange",
         "popstate",
     ],
-    "components/dashboard/SetupLaunchChecklist.tsx": [
-        "isTicketTabCheck",
-        "normalizeActionHref",
-        "/?tab=tickets#tickets",
-        "Open Ticket Tab",
-    ],
+    # Slice 10: SetupLaunchChecklist was deleted with zero live importers
+    # (the anchor-tab home it served was replaced by real pages in Slices
+    # 1/7/8), so its guard entry is retired with it. The DeepLinkBridge and
+    # layout guards below stay — both are still live.
     "app/layout.js": [
         "DashboardDeepLinkBridge",
         "React.createElement(DashboardDeepLinkBridge, null)",

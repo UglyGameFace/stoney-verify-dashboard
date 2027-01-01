@@ -430,9 +430,13 @@ export default async function GuildDashboardPage({ params }: PageProps) {
   }
 
   const userData = await fetchDashboardJson("/api/user/dashboard", buildFallbackUserData(session, routeGuildId));
+  // Slice 10 — the member view renders in the same revamp shell as the
+  // staff view (member content, staff destinations simply never resolve
+  // for a non-staff session). UserDashboardClient no longer renders its
+  // own Topbar/MobileBottomNav chrome.
   return (
-    <main className="content" style={{ minHeight: "100vh" }}>
+    <AppShell guildId={routeGuildId}>
       <UserDashboardClient initialData={userData} />
-    </main>
+    </AppShell>
   );
 }
