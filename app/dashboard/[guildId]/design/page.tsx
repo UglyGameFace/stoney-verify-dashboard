@@ -1,53 +1,32 @@
-import { StaffShell, StaffPageGate } from "@/components/dashboard/GuildPageShell";
-import PlannedPage from "@/components/shell/PlannedPage";
-import { BadgeCheckIcon, PaletteIcon, SparklesIcon, UsersIcon } from "@/components/shell/icons";
 import { resolveStaffPage } from "@/lib/pageGuard";
+import { StaffPageGate } from "@/components/dashboard/GuildPageShell";
+import AppShell from "@/components/shell/AppShell";
+import DesignContentClient from "@/components/dashboard/DesignContentClient";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
 type PageProps = { params: { guildId: string } };
 
+// Design & Content (revamp Slice 9) — was a PlannedPage naming four
+// systems the bot runs with no dashboard surface. Now real: welcome
+// flow, reaction roles, custom commands + autoresponders, temp
+// voice, ticket transcripts, welcome/goodbye card style (all stored
+// in the canonical guild config and saved through the bot's own
+// patch RPC with read-back verification), the Embed Studio library
+// inventory (editing stays in the Discord Studio — a visual editor
+// this page doesn't pretend to replace), and Soundboard clip
+// metadata (Discord-native sounds; see the soundboard route for why
+// there is no player or trimmer here).
 export default async function DesignPage({ params }: PageProps) {
   const guildId = String(params.guildId || "").trim();
   const resolution = await resolveStaffPage(guildId);
-  if (resolution.kind !== "ok") return <StaffPageGate resolution={resolution} routeGuildId={guildId} />;
+  const gate = <StaffPageGate resolution={resolution} routeGuildId={guildId} />;
+  if (resolution.kind !== "ok") return gate;
 
   return (
-    <StaffShell>
-      <PlannedPage
-        eyebrow="Community"
-        title="Design & Content"
-        intro="The server's look and self-serve systems — welcome flow, reaction roles, custom commands, and voice tools — designed in one place instead of scattered bot panels."
-        items={[
-          {
-            icon: PaletteIcon,
-            title: "Welcome flow",
-            copy: "Join messages, welcome cards, and the first-run path new members see.",
-          },
-          {
-            icon: BadgeCheckIcon,
-            title: "Reaction roles",
-            copy: "Role panels and reaction-to-role mappings members use to self-assign.",
-          },
-          {
-            icon: SparklesIcon,
-            title: "Custom commands",
-            copy: "Server-defined commands and their responses, editable without touching the bot.",
-          },
-          {
-            icon: UsersIcon,
-            title: "Voice & transcripts",
-            copy: "Temporary voice channels, ticket transcripts, and voice XP toggles.",
-          },
-        ]}
-        todayNote={
-          <>
-            <strong>Today:</strong> these are managed from the bot in Discord — run <strong>/dank</strong>{" "}
-            and open Server Design / Embed Studio there. The dashboard page is what&apos;s still being built.
-          </>
-        }
-      />
-    </StaffShell>
+    <AppShell guildId={guildId}>
+      <DesignContentClient guildId={guildId} />
+    </AppShell>
   );
 }
