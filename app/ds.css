@@ -26,6 +26,7 @@
   --ds-ink: #eef7e6;
   --ds-mut: #a7bfa0;
   --ds-dim: #71856c;
+  --ds-knob: #8aa583; /* switch knob, off state (mockup .switch::after) */
   --ds-on-lime: #0d1804;
   --ds-on-gold: #1c1503;
   --ds-panic-text: #ffb4a3;
@@ -1508,28 +1509,31 @@ button.ds-only-mobile { display: inline-flex; }
   line-height: 1.4;
 }
 
+/* Switch — the mockup's exact .switch spec (46×26 pill, panel3 track,
+   sage knob; on = deep track, leaf border, lime knob). One component
+   everywhere: raid mode and everyday toggles alike, no variants. */
 .ds-switch {
   flex: 0 0 auto;
-  width: 52px;
-  height: 30px;
+  width: 46px;
+  height: 26px;
+  min-height: 26px;
   border-radius: 999px;
   border: 1px solid var(--ds-line2);
-  background: var(--ds-panel);
+  background: var(--ds-panel3);
   position: relative;
   cursor: pointer;
   padding: 0;
-  transition: background 150ms ease, border-color 150ms ease;
 }
 
 .ds-switch-knob {
   position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 22px;
-  height: 22px;
+  top: 2px;
+  left: 2px;
+  width: 20px;
+  height: 20px;
   border-radius: 50%;
-  background: var(--ds-dim);
-  transition: transform 150ms ease, background 150ms ease;
+  background: var(--ds-knob);
+  transition: all 0.18s;
 }
 
 .ds-switch.on {
@@ -1538,7 +1542,7 @@ button.ds-only-mobile { display: inline-flex; }
 }
 
 .ds-switch.on .ds-switch-knob {
-  transform: translateX(22px);
+  left: 22px;
   background: var(--ds-lime);
 }
 
