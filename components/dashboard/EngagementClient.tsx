@@ -10,11 +10,12 @@ import {
 } from "@/lib/levelingLive";
 import EngagementStarboard from "@/components/dashboard/EngagementStarboard";
 import EngagementGiveaways from "@/components/dashboard/EngagementGiveaways";
+import EngagementEconomy from "@/components/dashboard/EngagementEconomy";
 
 // Engagement (revamp Slices 4–5) — the mockup's five section chips.
-// Leveling (Slice 4), Starboard and Giveaways (Slice 5) are wired for
-// real; Social alerts and Economy stay as honest planned states until
-// their slices land. Leveling reads and writes go through the bot
+// Leveling (Slice 4), Starboard and Giveaways (Slice 5) and Economy
+// are wired for real; Social alerts stays as an honest planned state
+// until its wiring lands. Leveling reads and writes go through the bot
 // (leveling_snapshot / leveling_update_settings commands): settings
 // live in the bot's guild config, XP rows in its Postgres. Every save
 // is verified by the bot's read-back before this page says "Saved" —
@@ -39,10 +40,6 @@ const PLANNED: Partial<Record<Tab, { title: string; copy: string }>> = {
   alerts: {
     title: "Social alerts",
     copy: "RSS, YouTube, Twitch, and Bluesky feeds posting into your announcement channels, each with its own message and ping role.",
-  },
-  economy: {
-    title: "Economy",
-    copy: "The server currency switch, earning rules, and balances. Off by default in the bot until a server turns it on.",
   },
 };
 
@@ -340,6 +337,8 @@ export default function EngagementClient({ guildId }: { guildId: string }) {
       {tab === "starboard" ? <EngagementStarboard /> : null}
 
       {tab === "giveaways" ? <EngagementGiveaways /> : null}
+
+      {tab === "economy" ? <EngagementEconomy /> : null}
 
       {tab === "leveling" && state === "loading" ? (
         <p className="ds-landing-note" role="status">
