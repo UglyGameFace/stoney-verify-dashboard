@@ -3815,3 +3815,6 @@ button.ds-only-mobile { display: inline-flex; }
 .ds-emb-pv-linkbtn.role {
   background: #3d5a34;
 }
+
+/* Manager-only explanatory note (backups restore dialog). */
+.ds-hint { color: var(--ds-muted); font-size: 0.85rem; margin: 0 0 10px; }

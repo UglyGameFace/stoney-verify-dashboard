@@ -21,6 +21,7 @@ type Props = {
   initialAntiNuke: AntiNukeState;
   initialSpamGuard: SpamGuardSettings;
   initialLive: ProtectionLiveState;
+  canManage: boolean;
 };
 
 type CommandOutcome = { ok: boolean; status: string; result: Record<string, unknown>; error: string };
@@ -132,7 +133,7 @@ function Slider({
   );
 }
 
-export default function ProtectionClient({ initialAntiNuke, initialSpamGuard, initialLive }: Props) {
+export default function ProtectionClient({ initialAntiNuke, initialSpamGuard, initialLive, canManage }: Props) {
   const panicControl = usePanic();
   const [antiNuke, setAntiNuke] = useState<AntiNukeState>(initialAntiNuke);
   const [spam, setSpam] = useState<SpamGuardSettings>(initialSpamGuard);
@@ -284,7 +285,13 @@ export default function ProtectionClient({ initialAntiNuke, initialSpamGuard, in
       </div>
 
       {/* phone-only emergency button (mockup: emergencies first) */}
-      <button type="button" className="ds-panic-big ds-only-mobile" onClick={panicControl.openDialog}>
+      <button
+        type="button"
+        className="ds-panic-big ds-only-mobile"
+        disabled={!panicActive && !canManage}
+        title={!panicActive && !canManage ? "Manager only" : undefined}
+        onClick={panicControl.openDialog}
+      >
         <AlertTriangleIcon size={20} />
         {panicActive ? "Panic mode is on — manage it" : "Start panic mode"}
       </button>
@@ -311,9 +318,18 @@ export default function ProtectionClient({ initialAntiNuke, initialSpamGuard, in
               </button>
             </>
           ) : (
-            <button type="button" className="ds-btn danger block" onClick={panicControl.openDialog}>
-              Start panic mode
-            </button>
+            <>
+              <button
+                type="button"
+                className="ds-btn danger block"
+                disabled={!canManage}
+                title={canManage ? undefined : "Manager only"}
+                onClick={panicControl.openDialog}
+              >
+                Start panic mode
+              </button>
+              {!canManage ? <p className="ds-prot-status">Starting panic mode is manager-only.</p> : null}
+            </>
           )}
           <div className="ds-prot-divider" />
           <Toggle
@@ -374,10 +390,17 @@ export default function ProtectionClient({ initialAntiNuke, initialSpamGuard, in
               {busy === "raid" ? "Working…" : "End raid mode"}
             </button>
           ) : (
-            <button type="button" className="ds-btn block" disabled={busy === "raid"} onClick={() => void runCommand("raid_engage", "raid")}>
+            <button
+              type="button"
+              className="ds-btn block"
+              disabled={busy === "raid" || !canManage}
+              title={canManage ? undefined : "Manager only"}
+              onClick={() => void runCommand("raid_engage", "raid")}
+            >
               {busy === "raid" ? "Working…" : "Start raid mode"}
             </button>
           )}
+          {!canManage && !raid.active ? <p className="ds-prot-status">Starting raid mode is manager-only.</p> : null}
           {status.raid ? <p className="ds-prot-status">{status.raid}</p> : null}
           <div className="ds-prot-divider" />
           <Toggle

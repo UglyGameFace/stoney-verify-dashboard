@@ -53,6 +53,7 @@ export default function BackupsClient() {
   const [state, setState] = useState<LoadState>("loading");
   const [error, setError] = useState("");
   const [snapshot, setSnapshot] = useState<BackupsSnapshot | null>(null);
+  const [canManage, setCanManage] = useState(false);
   const [schedEnabled, setSchedEnabled] = useState(false);
   const [schedInterval, setSchedInterval] = useState("daily");
   const [savingSchedule, setSavingSchedule] = useState(false);
@@ -75,12 +76,14 @@ export default function BackupsClient() {
         ok?: boolean;
         error?: string;
         snapshot?: BackupsSnapshot;
+        canManage?: boolean;
       } | null;
       if (!res.ok || !json?.ok || !json.snapshot) {
         setError(json?.error || "The backups snapshot could not be loaded.");
         setState("unavailable");
         return;
       }
+      setCanManage(json.canManage === true);
       setSnapshot(json.snapshot);
       setSchedEnabled(json.snapshot.schedule.enabled);
       setSchedInterval(json.snapshot.schedule.interval);
@@ -542,6 +545,8 @@ export default function BackupsClient() {
                               <button
                                 type="button"
                                 className="ds-btn small danger"
+                                disabled={!canManage}
+                                title={canManage ? undefined : "Manager only"}
                                 onClick={() => setDeleteTarget(backup)}
                               >
                                 Delete
@@ -573,7 +578,13 @@ export default function BackupsClient() {
                         >
                           {backup.pinned ? "Unpin" : "Pin"}
                         </button>
-                        <button type="button" className="ds-btn small danger" onClick={() => setDeleteTarget(backup)}>
+                        <button
+                          type="button"
+                          className="ds-btn small danger"
+                          disabled={!canManage}
+                          title={canManage ? undefined : "Manager only"}
+                          onClick={() => setDeleteTarget(backup)}
+                        >
                           Delete
                         </button>
                       </span>
@@ -719,6 +730,9 @@ export default function BackupsClient() {
                     aren&apos;t in this snapshot. Off by default — the bot only deletes with this on.
                   </label>
                 ) : null}
+                {!canManage ? (
+                  <p className="ds-hint">Restoring a backup is manager-only — someone with the Manage Server permission has to run it. You can still review the plan.</p>
+                ) : null}
                 <div className="ds-dialog-actions">
                   <button type="button" className="ds-btn" onClick={() => setPlanDialog(null)}>
                     Cancel
@@ -726,7 +740,8 @@ export default function BackupsClient() {
                   <button
                     type="button"
                     className="ds-btn danger"
-                    disabled={planDialog.plan.preflightErrors.length > 0}
+                    disabled={!canManage || planDialog.plan.preflightErrors.length > 0}
+                    title={canManage ? undefined : "Manager only"}
                     onClick={() => void runExecute(planDialog)}
                   >
                     Restore this snapshot

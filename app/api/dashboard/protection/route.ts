@@ -77,7 +77,7 @@ export async function GET(request: Request) {
       return dashboardAuthJson({ ok: true, guildId, live: { panic: panicFromConfig(config) } }, 200, session);
     }
     const [spamGuard, live] = await Promise.all([readSpamGuardSettings(guildId), getProtectionLiveState(guildId, config)]);
-    return dashboardAuthJson({ ok: true, guildId, antiNuke: antiNukeFromConfig(config), spamGuard, live }, 200, session);
+    return dashboardAuthJson({ ok: true, guildId, antiNuke: antiNukeFromConfig(config), spamGuard, live, canManage: session.isServerManager }, 200, session);
   } catch (error) {
     return dashboardAuthErrorJson(error, session);
   }
@@ -216,6 +216,22 @@ export async function POST(request: Request) {
       },
       quarantine_list: () => queueQuarantineList({ guildId, requestedBy: actor(session).id }),
     };
+    // Engaging panic or raid mode disrupts the whole server, so those two
+    // are manager-only (owner decision 2027-01-01). Lifting either mode
+    // and restoring a quarantined member are recovery actions and stay
+    // open to all staff.
+    if ((scope === "panic_engage" || scope === "raid_engage") && !session.isServerManager) {
+      return dashboardAuthJson(
+        {
+          ok: false,
+          error: "This action is manager-only. Ask someone with the Manage Server permission to do it.",
+          error_code: "manager_access_required",
+        },
+        403,
+        session
+      );
+    }
+
     const queue = commandScopes[scope];
     if (queue) {
       const command = await queue();

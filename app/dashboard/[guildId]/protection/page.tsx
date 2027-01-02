@@ -25,6 +25,7 @@ export default async function ProtectionPage({ params }: PageProps) {
         initialAntiNuke={overview.antiNuke}
         initialSpamGuard={overview.spamGuard}
         initialLive={live}
+        canManage={resolution.session.isServerManager}
       />
     </AppShell>
   );
