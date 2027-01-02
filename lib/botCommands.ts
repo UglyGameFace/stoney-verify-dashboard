@@ -29,6 +29,8 @@ export type BotCommandAction =
   | "analytics_snapshot"
   | "leveling_snapshot"
   | "leveling_update_settings"
+  | "economy_snapshot"
+  | "economy_update_settings"
   | "starboard_snapshot"
   | "starboard_update_settings"
   | "giveaways_snapshot"
@@ -531,6 +533,30 @@ export async function queueLevelingUpdateSettings(input: {
   requestedBy?: string | null;
 }) {
   return insertCommand("leveling_update_settings", { settings: input.settings }, input.requestedBy, input.guildId);
+}
+
+// Economy. Settings live in the bot's guild config
+// (economy_settings_v1) and balances in the bot's Postgres, so reads
+// and writes both go through the bot: the snapshot returns parsed
+// settings + totals + richest members, and the update merges the
+// patch through the economy service's own parser, writes via the
+// guild-config path, then reads back and verifies every patched
+// field — the result's status is "ok" only when the read-back matches.
+export async function queueEconomySnapshot(input: {
+  guildId?: string | null;
+  limit?: number;
+  requestedBy?: string | null;
+}) {
+  const limit = Math.min(25, Math.max(1, Math.trunc(input.limit || 10)));
+  return insertCommand("economy_snapshot", { limit }, input.requestedBy, input.guildId);
+}
+
+export async function queueEconomyUpdateSettings(input: {
+  guildId?: string | null;
+  settings: Record<string, Json>;
+  requestedBy?: string | null;
+}) {
+  return insertCommand("economy_update_settings", { settings: input.settings }, input.requestedBy, input.guildId);
 }
 
 // Starboard (revamp Slice 5). Settings live in the bot's guild config
