@@ -1536,6 +1536,23 @@ button.ds-only-mobile { display: inline-flex; }
   transition: all 0.18s;
 }
 
+/* Owner-approved deviation from the mockup (2027-01-01): the knob carries
+   a state mark — ✕ when off, ✓ when on — so state reads at a glance. */
+.ds-switch-knob::after {
+  content: "✕";
+  display: block;
+  text-align: center;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 20px;
+  color: #22301f;
+}
+
+.ds-switch.on .ds-switch-knob::after {
+  content: "✓";
+  color: #0c1503;
+}
+
 .ds-switch.on {
   background: var(--ds-deep);
   border-color: var(--ds-green);
