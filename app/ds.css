@@ -1511,12 +1511,16 @@ button.ds-only-mobile { display: inline-flex; }
 
 /* Switch — the mockup's exact .switch spec (46×26 pill, panel3 track,
    sage knob; on = deep track, leaf border, lime knob). One component
-   everywhere: raid mode and everyday toggles alike, no variants. */
+   everywhere: raid mode and everyday toggles alike, no variants.
+   Height carries !important as a guard: a legacy global tap-target
+   rule once inflated these to 56px ovals (root-fixed in
+   command-center-v2.css on 2027-01-01); the switch keeps its own
+   hard guarantee regardless of what legacy layers do. */
 .ds-switch {
   flex: 0 0 auto;
   width: 46px;
-  height: 26px;
-  min-height: 26px;
+  height: 26px !important;
+  min-height: 26px !important;
   border-radius: 999px;
   border: 1px solid var(--ds-line2);
   background: var(--ds-panel3);

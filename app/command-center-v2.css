@@ -44,12 +44,16 @@ h3,
   overflow-wrap: anywhere;
 }
 
-button,
+/* The bare element selectors (button, input, select, textarea) were
+   removed from this rule on 2027-01-01: as a global !important they
+   leaked into the revamp shell and inflated every control that
+   carries its own size — most visibly the dashboard switches, which
+   rendered as 56px-tall ovals instead of their designed 26px. The
+   command center's own classed controls keep their tap target here;
+   unclassed elements size naturally, as the revamp's ds-* components
+   do by design. */
 a.button,
 .button,
-input,
-select,
-textarea,
 .sidebar-link,
 .mobile-nav-link,
 .setup-step-link,
