@@ -133,7 +133,7 @@ export async function GET() {
         session
       );
     }
-    return dashboardAuthJson({ ok: true, guildId, snapshot }, 200, session);
+    return dashboardAuthJson({ ok: true, guildId, snapshot, canManage: session.isServerManager }, 200, session);
   } catch (error) {
     return dashboardAuthErrorJson(error, session);
   }
@@ -157,6 +157,22 @@ export async function POST(request: Request) {
     const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
     const action = clean(body.action);
     const requestedBy = actorId(session);
+
+    // Destructive actions are manager-only (owner decision 2027-01-01):
+    // restoring a snapshot overwrites live server state, and deleting a
+    // backup destroys the recovery point. Creating, scheduling, pinning
+    // and planning a restore stay open to all staff.
+    if ((action === "execute" || action === "delete") && !session.isServerManager) {
+      return dashboardAuthJson(
+        {
+          ok: false,
+          error: "This action is manager-only. Ask someone with the Manage Server permission to do it.",
+          error_code: "manager_access_required",
+        },
+        403,
+        session
+      );
+    }
 
     if (action === "schedule") {
       const raw = isRecord(body.schedule) ? body.schedule : {};
