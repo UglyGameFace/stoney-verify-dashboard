@@ -13,6 +13,7 @@ import {
   UsersIcon,
 } from "@/components/shell/icons";
 import { resolveStaffPage } from "@/lib/pageGuard";
+import ServerBasicsClient from "@/components/dashboard/ServerBasicsClient";
 import { readGuildConfig } from "@/lib/guildConfig";
 import { featuresFromConfig } from "@/lib/serverState";
 import { getGuildProLink } from "@/lib/membership";
@@ -62,7 +63,7 @@ const SETTING_OWNERS = [
   {
     icon: SparklesIcon,
     title: "Engagement",
-    copy: "Leveling and XP, starboard, and giveaways. Economy and social alerts are honest planned tabs on that page until they have live data and keys.",
+    copy: "Leveling and XP, starboard, giveaways, and the economy — wired with real settings. Social alerts is still an honest planned tab until it has live data and keys.",
     href: (base: string) => `${base}/engagement`,
     cta: "Open Engagement",
   },
@@ -121,6 +122,8 @@ export default async function SettingsPage({ params }: PageProps) {
           state of Pro.
         </p>
       </div>
+
+      <ServerBasicsClient />
 
       <section className="ds-card" aria-label="Where each setting lives" style={{ marginBottom: 16 }}>
         <div className="ds-card-head">
@@ -194,6 +197,38 @@ export default async function SettingsPage({ params }: PageProps) {
           without a link. When Pro really launches, this section will show the real terms — until
           then there is nothing to buy and nothing to unlock.
         </p>
+      </section>
+
+      <section className="ds-card" aria-label="Your account" style={{ marginBottom: 16 }}>
+        <div className="ds-card-head">
+          <h3 className="ds-card-title">Your account</h3>
+          <span className="ds-tag on">Active</span>
+        </div>
+        <ul className="ds-planned-list">
+          <li>
+            <span>
+              <strong>
+                Signed in with Discord
+                {resolution.session.discordUser?.username
+                  ? ` — ${resolution.session.discordUser.username}`
+                  : ""}
+              </strong>
+              <span>
+                Access level: {resolution.session.isServerManager ? "Server manager" : "Staff"} ·
+                session stays alive — no more surprise logouts.
+              </span>
+            </span>
+          </li>
+          <li>
+            <span>
+              <strong>Reset login</strong>
+              <span>Clears this device&apos;s session if it ever gets stuck — you&apos;ll sign in again.</span>
+            </span>
+            <a href="/api/auth/logout" className="ds-btn">
+              Reset login
+            </a>
+          </li>
+        </ul>
       </section>
 
       <section className="ds-card" aria-label="Setup and account">

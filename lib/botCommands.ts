@@ -29,6 +29,8 @@ export type BotCommandAction =
   | "analytics_snapshot"
   | "leveling_snapshot"
   | "leveling_update_settings"
+  | "server_settings_snapshot"
+  | "server_settings_update"
   | "economy_snapshot"
   | "economy_update_settings"
   | "starboard_snapshot"
@@ -557,6 +559,27 @@ export async function queueEconomyUpdateSettings(input: {
   requestedBy?: string | null;
 }) {
   return insertCommand("economy_update_settings", { settings: input.settings }, input.requestedBy, input.guildId);
+}
+
+// Server basics (Server Settings page). The staff role and modlog
+// channel are top-level keys in the bot's guild config, so reads and
+// writes go through the bot: the snapshot returns the current ids
+// with names resolved in-guild, and the update validates the ids
+// against the guild, writes via the guild-config path, then reads
+// back and verifies every patched field.
+export async function queueServerSettingsSnapshot(input: {
+  guildId?: string | null;
+  requestedBy?: string | null;
+}) {
+  return insertCommand("server_settings_snapshot", {}, input.requestedBy, input.guildId);
+}
+
+export async function queueServerSettingsUpdate(input: {
+  guildId?: string | null;
+  settings: Record<string, Json>;
+  requestedBy?: string | null;
+}) {
+  return insertCommand("server_settings_update", { settings: input.settings }, input.requestedBy, input.guildId);
 }
 
 // Starboard (revamp Slice 5). Settings live in the bot's guild config
